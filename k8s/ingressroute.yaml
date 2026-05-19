@@ -1,14 +1,19 @@
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:
-  name: stranger-air-sensor-api
+  name: stranger-air-sensor
   namespace: stranger-air-sensor
 spec:
   entryPoints:
     - web
   routes:
-    - match: Host(`stranger-air-sensor.local`)
+    - match: Host(`stranger-air-sensor.local`) && PathPrefix(`/api/`) || PathPrefix(`/socket.io/`)
       kind: Rule
       services:
         - name: stranger-air-sensor-api
           port: 5000
+    - match: Host(`stranger-air-sensor.local`)
+      kind: Rule
+      services:
+        - name: stranger-air-sensor-web-service
+          port: 80
