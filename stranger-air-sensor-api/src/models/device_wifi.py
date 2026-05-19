@@ -1,22 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-from sqlalchemy import Integer, Column, ForeignKey, DateTime, func
+from sqlalchemy import Integer, ForeignKey
+from sqlalchemy.orm import Mapped, mapped_column
 
-from src.models.base import Base
+from src.models.base import Base, TimestampMixin
 
 
-class DeviceWifi(Base):
-    """
-    用于记录设备都连接过哪些wifi
-    """
-    __tablename__ = 'device_wifi'
+class DeviceWifi(Base, TimestampMixin):
+    """设备与 WiFi 的连接记录"""
+    __tablename__ = "device_wifi"
 
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    create_time = Column(DateTime, default=func.now())
-    update_time = Column(DateTime, default=func.now(), onupdate=func.now())
-
-    # 哪台设备
-    device_id = Column(Integer, ForeignKey('devices.id'))
-
-    # 连接过哪个wifi
-    wifi_id = Column(Integer, ForeignKey('wifis.id'))
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    device_id: Mapped[int] = mapped_column(Integer, ForeignKey("devices.id"), nullable=False)
+    wifi_id: Mapped[int] = mapped_column(Integer, ForeignKey("wifis.id"), nullable=False)

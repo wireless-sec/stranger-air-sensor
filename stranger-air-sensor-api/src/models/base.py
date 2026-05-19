@@ -1,7 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+from datetime import datetime
 
-from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy import func
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-# 创建基础类
-Base = declarative_base()
+
+class Base(DeclarativeBase):
+    pass
+
+
+class TimestampMixin:
+    create_time: Mapped[datetime] = mapped_column(default=func.now())
+    update_time: Mapped[datetime] = mapped_column(default=func.now(), onupdate=func.now())

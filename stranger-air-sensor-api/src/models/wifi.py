@@ -1,22 +1,17 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-from sqlalchemy import Column, Integer, DateTime, func, String
+from datetime import datetime
 
-from src.models.base import Base
+from sqlalchemy import Integer, String, func
+from sqlalchemy.orm import Mapped, mapped_column
+
+from src.models.base import Base, TimestampMixin
 
 
-class Wifi(Base):
-    """
-    用于记录当前已知wifi
-    """
-    __tablename__ = 'device_wifi'
+class Wifi(Base, TimestampMixin):
+    """已知 WiFi 网络"""
+    __tablename__ = "wifis"
 
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    create_time = Column(DateTime, default=func.now())
-    update_time = Column(DateTime, default=func.now(), onupdate=func.now())
-
-    # wifi的ssid
-    ssid = Column(String, unique=True)
-
-    # 最后一次发现它存活的时间，注意，这个时间是由最后一次接收到它的信号的时间决定的
-    last_active_time = Column(DateTime, default=func.now())
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    ssid: Mapped[str] = mapped_column(String, unique=True, nullable=False)
+    last_active_time: Mapped[datetime] = mapped_column(default=func.now())
