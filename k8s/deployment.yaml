@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stranger-air-sensor-api
+  namespace: stranger-air-sensor
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: stranger-air-sensor-api
+  template:
+    metadata:
+      labels:
+        app: stranger-air-sensor-api
+    spec:
+      containers:
+        - name: api
+          image: 192.168.1.81:5000/stranger-air-sensor-api:latest
+          ports:
+            - containerPort: 5000
+          envFrom:
+            - configMapRef:
+                name: stranger-air-sensor-config
+            - secretRef:
+                name: stranger-air-sensor-secret
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "500m"
