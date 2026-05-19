@@ -1,0 +1,126 @@
+:root {
+  --cyber-bg: #0a0a0f;
+  --cyber-surface: #12121a;
+  --cyber-border: #1a1a2e;
+  --cyber-primary: #00f0ff;
+  --cyber-secondary: #ff00aa;
+  --cyber-accent: #7b2fff;
+  --cyber-success: #00ff88;
+  --cyber-warning: #ffaa00;
+  --cyber-text: #e0e0e8;
+  --cyber-muted: #6b6b80;
+}
+
+body {
+  margin: 0;
+  background: var(--cyber-bg);
+  color: var(--cyber-text);
+  font-family: -apple-system, 'JetBrains Mono', 'Fira Code', monospace;
+}
+
+.ant-card {
+  background: var(--cyber-surface) !important;
+  border-color: var(--cyber-border) !important;
+  border-radius: 8px !important;
+}
+
+.ant-table {
+  background: var(--cyber-surface) !important;
+  color: var(--cyber-text) !important;
+}
+
+.ant-table-thead > tr > th {
+  background: var(--cyber-border) !important;
+  color: var(--cyber-primary) !important;
+  border-bottom: 1px solid var(--cyber-primary) !important;
+}
+
+.ant-table-tbody > tr > td {
+  border-bottom: 1px solid var(--cyber-border) !important;
+}
+
+.ant-table-tbody > tr:hover > td {
+  background: rgba(0, 240, 255, 0.05) !important;
+}
+
+.ant-layout {
+  background: var(--cyber-bg) !important;
+}
+
+.ant-layout-sider {
+  background: var(--cyber-surface) !important;
+  border-right: 1px solid var(--cyber-border) !important;
+}
+
+.ant-menu {
+  background: var(--cyber-surface) !important;
+  color: var(--cyber-text) !important;
+}
+
+.ant-menu-item-selected {
+  color: var(--cyber-primary) !important;
+  background: rgba(0, 240, 255, 0.1) !important;
+}
+
+.neon-text {
+  color: var(--cyber-primary);
+  text-shadow: 0 0 7px var(--cyber-primary), 0 0 20px rgba(0, 240, 255, 0.3);
+}
+
+.neon-border {
+  border: 1px solid var(--cyber-primary);
+  box-shadow: 0 0 5px rgba(0, 240, 255, 0.3), inset 0 0 5px rgba(0, 240, 255, 0.1);
+}
+
+.stat-value {
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--cyber-primary);
+  text-shadow: 0 0 10px rgba(0, 240, 255, 0.5);
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.beacon-stream {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--cyber-success);
+  background: #080810;
+  padding: 12px;
+  border-radius: 6px;
+  border: 1px solid var(--cyber-border);
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.beacon-stream::-webkit-scrollbar {
+  width: 4px;
+}
+
+.beacon-stream::-webkit-scrollbar-thumb {
+  background: var(--cyber-primary);
+  border-radius: 2px;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+.status-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 8px;
+}
+
+.status-dot.online {
+  background: var(--cyber-success);
+  box-shadow: 0 0 6px var(--cyber-success);
+  animation: pulse 2s infinite;
+}
+
+.status-dot.offline {
+  background: var(--cyber-muted);
+}
