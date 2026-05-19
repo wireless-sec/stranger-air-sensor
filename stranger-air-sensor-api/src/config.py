@@ -15,8 +15,8 @@ def _build_database_url() -> str:
 
     host = os.getenv("DB_HOST", "localhost")
     port = os.getenv("DB_PORT", "5432")
-    user = os.getenv("DB_USER", "postgres")
-    password = os.getenv("DB_PASSWORD", "postgres")
+    user = os.getenv("DB_USER", "root")
+    password = os.getenv("DB_PASSWORD", "nopasswd")
     name = os.getenv("DB_NAME", "stranger_air_sensor")
     return f"postgresql://{user}:{password}@{host}:{port}/{name}"
 
