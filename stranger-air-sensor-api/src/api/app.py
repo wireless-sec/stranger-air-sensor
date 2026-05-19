@@ -1,29 +1,18 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+from flask import Flask
+from flask_cors import CORS
+from flask_socketio import SocketIO
 
-# app.py
-from flask import Flask, jsonify, request
+from src.api.routes import register_routes
+from src.api.ws import register_socketio
 
 app = Flask(__name__)
+CORS(app, resources={r"/api/*": {"origins": "*"}})
+socketio = SocketIO(app, cors_allowed_origins="*", async_mode="threading")
 
-# 示例数据
-users = [
-    {'id': 1, 'name': 'John Doe'},
-    {'id': 2, 'name': 'Jane Doe'}
-]
-
-
-@app.route('/api/users', methods=['GET'])
-def get_users():
-    return jsonify(users)
-
-
-@app.route('/api/users', methods=['POST'])
-def add_user():
-    new_user = request.json
-    users.append(new_user)
-    return jsonify(new_user), 201
-
+register_routes(app)
+register_socketio(socketio)
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    socketio.run(app, debug=True, host='0.0.0.0', port=5000)
