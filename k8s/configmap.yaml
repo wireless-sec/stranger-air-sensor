@@ -8,3 +8,5 @@ data:
   DB_PORT: "5432"
   DB_USER: "root"
   DB_NAME: "stranger_air_sensor"
+  REDIS_HOST: "redis.database.svc.cluster.local"
+  REDIS_PORT: "6379"

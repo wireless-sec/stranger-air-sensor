@@ -22,3 +22,17 @@ def _build_database_url() -> str:
 
 
 DATABASE_URL = _build_database_url()
+
+
+def _build_redis_url() -> str:
+    """从独立环境变量拼装 REDIS_URL，优先使用 REDIS_URL 直接传入"""
+    direct_url = os.getenv("REDIS_URL")
+    if direct_url:
+        return direct_url
+
+    host = os.getenv("REDIS_HOST", "localhost")
+    port = os.getenv("REDIS_PORT", "6379")
+    return f"redis://{host}:{port}/0"
+
+
+REDIS_URL = _build_redis_url()
