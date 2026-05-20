@@ -9,26 +9,12 @@ import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type { Stats } from '../types';
 
-const iconMap = {
-  device_count: <DesktopOutlined />,
-  wifi_count: <WifiOutlined />,
-  beacon_count: <ThunderboltOutlined />,
-  association_count: <LinkOutlined />,
-};
-
-const colorMap = {
-  device_count: '#00f0ff',
-  wifi_count: '#7b2fff',
-  beacon_count: '#ff00aa',
-  association_count: '#00ff88',
-};
-
-const labelMap = {
-  device_count: '检测设备',
-  wifi_count: 'WiFi AP',
-  beacon_count: '信标包',
-  association_count: '关联数',
-};
+const cards = [
+  { key: 'device_count' as const, label: '检测设备', icon: DesktopOutlined, color: '#6cb4ee' },
+  { key: 'wifi_count' as const, label: 'WiFi AP', icon: WifiOutlined, color: '#9b7af7' },
+  { key: 'beacon_count' as const, label: '信标包', icon: ThunderboltOutlined, color: '#e8668a' },
+  { key: 'association_count' as const, label: '关联数', icon: LinkOutlined, color: '#5fd496' },
+];
 
 export default function StatsCards() {
   const [stats, setStats] = useState<Stats | null>(null);
@@ -39,18 +25,16 @@ export default function StatsCards() {
     return () => clearInterval(timer);
   }, []);
 
-  const keys = Object.keys(labelMap) as (keyof Stats)[];
-
   return (
     <Row gutter={[16, 16]}>
-      {keys.map((key) => (
+      {cards.map(({ key, label, icon: Icon, color }) => (
         <Col xs={12} sm={12} md={6} key={key}>
-          <Card className="neon-border" style={{ textAlign: 'center' }}>
+          <Card className="stat-card" style={{ textAlign: 'center' }} styles={{ body: { padding: '20px 16px' } }}>
             <Statistic
-              title={<span style={{ color: '#6b6b80' }}>{labelMap[key]}</span>}
+              title={label}
               value={stats?.[key] ?? '-'}
-              prefix={<span style={{ color: colorMap[key] }}>{iconMap[key]}</span>}
-              valueStyle={{ color: colorMap[key], fontSize: 28, fontFamily: 'JetBrains Mono, monospace' }}
+              prefix={<Icon style={{ color, marginRight: 6 }} />}
+              valueStyle={{ color, fontSize: 26, fontFamily: 'var(--cyber-mono)', fontWeight: 700 }}
             />
           </Card>
         </Col>

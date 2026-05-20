@@ -4,19 +4,33 @@ import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type { Wifi } from '../types';
 import dayjs from 'dayjs';
+import relativeTime from 'dayjs/plugin/relativeTime';
+import 'dayjs/locale/zh-cn';
+
+dayjs.extend(relativeTime);
+dayjs.locale('zh-cn');
 
 const columns: ColumnsType<Wifi> = [
   {
     title: 'SSID',
     dataIndex: 'ssid',
     key: 'ssid',
-    render: (ssid: string) => <Tag color="purple">{ssid}</Tag>,
+    render: (ssid: string) => (
+      <Tag style={{ fontFamily: 'var(--cyber-mono)', fontSize: 11, background: 'rgba(155,122,247,0.1)', borderColor: 'rgba(155,122,247,0.3)', color: 'var(--cyber-accent)' }}>
+        {ssid}
+      </Tag>
+    ),
   },
   {
     title: '最近活跃',
     dataIndex: 'last_active_time',
     key: 'last_active_time',
-    render: (t: string | null) => t ? dayjs(t).format('MM-DD HH:mm:ss') : '-',
+    width: 140,
+    render: (t: string | null) => (
+      <span style={{ color: 'var(--cyber-text-dim)', fontSize: 11, fontFamily: 'var(--cyber-mono)' }}>
+        {t ? dayjs(t).fromNow() : '-'}
+      </span>
+    ),
   },
 ];
 
@@ -36,7 +50,7 @@ export default function WifiTable() {
       columns={columns}
       rowKey="id"
       loading={loading}
-      pagination={{ pageSize: 10, size: 'small' }}
+      pagination={{ pageSize: 8, size: 'small', showSizeChanger: false }}
       size="small"
     />
   );

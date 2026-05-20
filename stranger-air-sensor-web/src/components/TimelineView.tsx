@@ -72,14 +72,14 @@ export default function TimelineView() {
       {/* Stats bar */}
       <div className="tl-stats-bar">
         <div className="tl-stat">
-          <span className="tl-stat-dot" style={{ background: '#00e676', boxShadow: '0 0 8px rgba(0,230,118,0.6)' }} />
+          <span className="tl-stat-dot" style={{ background: 'var(--cyber-success)' }} />
           <span className="tl-stat-label">在线</span>
-          <span className="tl-stat-value" style={{ color: '#00e676' }}>{onlineCount}</span>
+          <span className="tl-stat-value" style={{ color: 'var(--cyber-success)' }}>{onlineCount}</span>
         </div>
         <div className="tl-stat">
-          <span className="tl-stat-dot" style={{ background: '#ff2d78', boxShadow: '0 0 8px rgba(255,45,120,0.6)' }} />
+          <span className="tl-stat-dot" style={{ background: 'var(--cyber-secondary)' }} />
           <span className="tl-stat-label">离线</span>
-          <span className="tl-stat-value" style={{ color: '#ff2d78' }}>{offlineCount}</span>
+          <span className="tl-stat-value" style={{ color: 'var(--cyber-secondary)' }}>{offlineCount}</span>
         </div>
         <div className="tl-stat">
           <ClockCircleOutlined style={{ color: 'var(--cyber-primary)', fontSize: 10, marginRight: 4 }} />
@@ -135,22 +135,19 @@ export default function TimelineView() {
                 <div className="tl-card-row">
                   <Space size={8}>
                     <Tag
-                      color={event.is_online ? '#00e676' : '#ff2d78'}
+                      color={event.is_online ? '#5fd496' : '#e8668a'}
                       style={{ fontFamily: 'var(--cyber-mono)', fontSize: 12, margin: 0 }}
                     >
                       {event.device_mac}
                     </Tag>
                     <span
                       className="tl-status-badge"
-                      style={{ color: event.is_online ? '#00e676' : '#ff2d78' }}
+                      style={{ color: event.is_online ? 'var(--cyber-success)' : 'var(--cyber-secondary)' }}
                     >
                       <span
                         className="tl-status-dot"
                         style={{
-                          background: event.is_online ? '#00e676' : '#ff2d78',
-                          boxShadow: event.is_online
-                            ? '0 0 6px rgba(0,230,118,0.8)'
-                            : '0 0 6px rgba(255,45,120,0.8)',
+                          background: event.is_online ? 'var(--cyber-success)' : 'var(--cyber-secondary)',
                         }}
                       />
                       {event.is_online ? '在线' : '离线'}
@@ -173,7 +170,7 @@ export default function TimelineView() {
                   <div className="tl-wifi-row">
                     <WifiOutlined style={{ color: 'var(--cyber-accent)', fontSize: 11 }} />
                     {event.connected_wifis.map((ssid) => (
-                      <Tag key={ssid} color="#7c4dff" style={{ fontSize: 11, margin: 0 }}>
+                      <Tag key={ssid} color="#9b7af7" style={{ fontSize: 11, margin: 0 }}>
                         {ssid}
                       </Tag>
                     ))}

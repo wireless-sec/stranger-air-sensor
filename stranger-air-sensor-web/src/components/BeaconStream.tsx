@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from 'react';
-import { Badge } from 'antd';
+import { Badge, Space } from 'antd';
 import { api } from '../api/client';
 import { useWebSocket } from '../hooks/useWebSocket';
 import type { BeaconPackage } from '../types';
@@ -20,8 +20,8 @@ export default function BeaconStream() {
     const latest = beaconMsgs[beaconMsgs.length - 1];
     try {
       const parsed = JSON.parse(latest.data as string) as BeaconPackage;
-      setBeacons((prev) => [parsed, ...prev].slice(0, 200));
-    } catch { /* ignore parse errors */ }
+      setBeacons((prev) => [parsed, ...prev].slice(0, 300));
+    } catch { /* ignore */ }
   }, [messages]);
 
   useEffect(() => {
@@ -30,24 +30,45 @@ export default function BeaconStream() {
 
   return (
     <div>
-      <div style={{ marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8 }}>
-        <Badge status={connected ? 'success' : 'default'} />
-        <span style={{ color: '#6b6b80', fontSize: 12 }}>
-          {connected ? '实时连接' : '离线'} | {beacons.length} 条记录
+      <div style={{ padding: '8px 16px', borderBottom: '1px solid var(--cyber-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Space size={8}>
+          <Badge status={connected ? 'success' : 'default'} />
+          <span style={{ color: 'var(--cyber-text-dim)', fontSize: 11, fontFamily: 'var(--cyber-mono)' }}>
+            {connected ? 'LIVE' : 'OFFLINE'}
+          </span>
+        </Space>
+        <span style={{ color: 'var(--cyber-text-dim)', fontSize: 11, fontFamily: 'var(--cyber-mono)' }}>
+          {beacons.length} records
         </span>
       </div>
-      <div ref={containerRef} className="beacon-stream">
+      <div ref={containerRef} className="beacon-terminal" style={{
+        fontFamily: 'var(--cyber-mono)',
+        fontSize: 11.5,
+        lineHeight: 1.7,
+        color: 'var(--cyber-success)',
+        background: 'var(--cyber-surface-alt)',
+        padding: '10px 14px',
+        maxHeight: 420,
+        overflowY: 'auto',
+      }}>
+        {beacons.length === 0 && (
+          <div style={{ color: 'var(--cyber-text-dim)', textAlign: 'center', padding: 40 }}>
+            waiting for beacon data...
+          </div>
+        )}
         {beacons.map((b) => (
-          <div key={b.id}>
-            <span style={{ color: '#6b6b80' }}>[{b.create_time ? dayjs(b.create_time).format('HH:mm:ss.SSS') : '???'}]</span>
-            {' BEACON >> '}
-            <span style={{ color: '#00f0ff' }}>{b.bssid}</span>
-            {' | SSID: '}
-            <span style={{ color: '#7b2fff' }}>"{b.ssid || '-'}"</span>
-            {' | CAP: '}
-            <span style={{ color: '#ff00aa' }}>{b.capabilities || '-'}</span>
-            {' | INT: '}
-            <span>{b.beacon_interval ?? '-'}ms</span>
+          <div key={b.id} className="fade-in" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <span style={{ color: 'var(--cyber-text-dim)' }}>
+              [{b.create_time ? dayjs(b.create_time).format('HH:mm:ss.SSS') : '--:--:--.---'}]
+            </span>
+            {' ▸ '}
+            <span style={{ color: 'var(--cyber-primary)' }}>{b.bssid}</span>
+            {' ssid='}
+            <span style={{ color: 'var(--cyber-accent)' }}>"{b.ssid || '∅'}"</span>
+            {' cap='}
+            <span style={{ color: 'var(--cyber-secondary)' }}>{b.capabilities || '-'}</span>
+            {' int='}
+            <span style={{ color: 'var(--cyber-text-dim)' }}>{b.beacon_interval ?? '-'}ms</span>
           </div>
         ))}
       </div>
