@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   Card, Descriptions, Tag, Space, Button, Spin, Empty, Row, Col,
-  Timeline, Typography, Divider,
+  Timeline, Divider,
 } from 'antd';
 import {
   ArrowLeftOutlined, WifiOutlined, ClockCircleOutlined,
   LoginOutlined, LogoutOutlined, LaptopOutlined,
-  CheckCircleOutlined, StopOutlined,
+  CheckCircleOutlined, StopOutlined, FieldTimeOutlined,
+  LinkOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import duration from 'dayjs/plugin/duration';
@@ -28,9 +29,18 @@ function formatDuration(seconds: number): string {
   if (h >= 24) {
     const d = Math.floor(h / 24);
     const rh = h % 24;
-    return `${d}天${rh}时`;
+    return `${d}天${rh}时${m}分`;
   }
   return `${h}时${m}分`;
+}
+
+function formatRelativeTime(t: string | null): string {
+  if (!t) return '-';
+  const diff = dayjs().diff(dayjs(t), 'second');
+  if (diff < 60) return '刚刚';
+  if (diff < 3600) return `${Math.floor(diff / 60)}分钟前`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}小时前`;
+  return `${Math.floor(diff / 86400)}天前`;
 }
 
 export default function DeviceDetailPage() {
@@ -68,8 +78,57 @@ export default function DeviceDetailPage() {
     );
   }
 
-  const onlineThreshold = dayjs().subtract(1, 'hour');
-  const isOnline = device.last_seen ? dayjs(device.last_seen).isAfter(onlineThreshold) : false;
+  const timelineItems = [
+    {
+      color: 'green',
+      dot: <LoginOutlined style={{ fontSize: 14 }} />,
+      children: (
+        <div>
+          <div style={{ fontWeight: 500, fontSize: 13, color: 'var(--cyber-text)' }}>设备首次出现</div>
+          <div style={{ color: 'var(--cyber-text-dim)', fontSize: 12, fontFamily: 'var(--cyber-mono)' }}>
+            {device.first_seen ? dayjs(device.first_seen).format('YYYY-MM-DD HH:mm:ss') : '-'}
+            <span style={{ marginLeft: 8 }}>{device.first_seen ? `(${formatRelativeTime(device.first_seen)})` : ''}</span>
+          </div>
+        </div>
+      ),
+    },
+    ...(device.connected_wifis.length > 0 ? device.connected_wifis.map((wifi, i) => ({
+      color: 'purple' as const,
+      dot: <WifiOutlined style={{ fontSize: 14 }} />,
+      children: (
+        <div>
+          <div style={{ fontWeight: 500, fontSize: 13, color: 'var(--cyber-text)' }}>
+            关联 WiFi: <Tag color="#722ed1" style={{ fontFamily: 'var(--cyber-mono)', fontSize: 11, margin: 0 }}>{wifi.ssid || '未知'}</Tag>
+          </div>
+          <div style={{ color: 'var(--cyber-text-dim)', fontSize: 12 }}>
+            连接于: <span style={{ fontFamily: 'var(--cyber-mono)' }}>{wifi.connected_at ? dayjs(wifi.connected_at).format('YYYY-MM-DD HH:mm:ss') : '-'}</span>
+            {wifi.last_active && (
+              <span style={{ marginLeft: 12 }}>
+                AP最后活跃: <span style={{ fontFamily: 'var(--cyber-mono)' }}>{formatRelativeTime(wifi.last_active)}</span>
+              </span>
+            )}
+          </div>
+        </div>
+      ),
+    })) : []),
+    {
+      color: device.is_online ? 'green' : 'red',
+      dot: device.is_online ? <CheckCircleOutlined style={{ fontSize: 14 }} /> : <LogoutOutlined style={{ fontSize: 14 }} />,
+      children: (
+        <div>
+          <div style={{ fontWeight: 500, fontSize: 13, color: 'var(--cyber-text)' }}>
+            {device.is_online ? '当前在线' : '设备已离线'}
+          </div>
+          <div style={{ color: 'var(--cyber-text-dim)', fontSize: 12, fontFamily: 'var(--cyber-mono)' }}>
+            {device.is_online
+              ? `最近活动: ${device.last_seen ? dayjs(device.last_seen).fromNow() : '-'}`
+              : `最后活动: ${device.last_seen ? dayjs(device.last_seen).format('YYYY-MM-DD HH:mm:ss') : '-'}`
+            }
+          </div>
+        </div>
+      ),
+    },
+  ];
 
   return (
     <div style={{ padding: '24px 28px', maxWidth: 960 }}>
@@ -86,23 +145,23 @@ export default function DeviceDetailPage() {
       <div style={{ marginBottom: 24, display: 'flex', alignItems: 'center', gap: 16 }}>
         <div style={{
           width: 48, height: 48, borderRadius: 12,
-          background: isOnline ? 'rgba(82,196,26,0.08)' : 'rgba(255,77,79,0.08)',
-          border: `1.5px solid ${isOnline ? 'rgba(82,196,26,0.3)' : 'rgba(255,77,79,0.3)'}`,
+          background: device.is_online ? 'rgba(82,196,26,0.08)' : 'rgba(255,77,79,0.08)',
+          border: `1.5px solid ${device.is_online ? 'rgba(82,196,26,0.3)' : 'rgba(255,77,79,0.3)'}`,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
         }}>
-          <LaptopOutlined style={{ fontSize: 22, color: isOnline ? '#52c41a' : '#ff4d4f' }} />
+          <LaptopOutlined style={{ fontSize: 22, color: device.is_online ? '#52c41a' : '#ff4d4f' }} />
         </div>
         <div style={{ flex: 1 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 2 }}>
             <span style={{ fontFamily: 'var(--cyber-mono)', fontSize: 18, fontWeight: 600, color: 'var(--cyber-text)' }}>
               {device.mac_address}
             </span>
-            <Tag color={isOnline ? 'green' : 'red'} style={{ margin: 0 }}>
-              {isOnline ? '在线' : '离线'}
+            <Tag icon={device.is_online ? <CheckCircleOutlined /> : <StopOutlined />} color={device.is_online ? 'success' : 'error'}>
+              {device.is_online ? '在线' : '离线'}
             </Tag>
           </div>
           <span style={{ color: 'var(--cyber-text-dim)', fontSize: 12 }}>
-            设备 ID: {device.id}
+            OUI: {device.oui_prefix || '未知'} | 设备 ID: {device.id}
           </span>
         </div>
       </div>
@@ -114,6 +173,9 @@ export default function DeviceDetailPage() {
             <div style={{ fontFamily: 'var(--cyber-mono)', fontSize: 13, fontWeight: 500, color: 'var(--cyber-text)' }}>
               {device.first_seen ? dayjs(device.first_seen).format('MM-DD HH:mm') : '-'}
             </div>
+            <div style={{ color: 'var(--cyber-text-dim)', fontSize: 10, marginTop: 2 }}>
+              {device.first_seen ? formatRelativeTime(device.first_seen) : ''}
+            </div>
           </Card>
         </Col>
         <Col span={6}>
@@ -121,6 +183,9 @@ export default function DeviceDetailPage() {
             <div style={{ color: 'var(--cyber-text-dim)', fontSize: 11, marginBottom: 4, letterSpacing: 0.5 }}>最近活动</div>
             <div style={{ fontFamily: 'var(--cyber-mono)', fontSize: 13, fontWeight: 500, color: 'var(--cyber-text)' }}>
               {device.last_seen ? dayjs(device.last_seen).fromNow() : '-'}
+            </div>
+            <div style={{ color: 'var(--cyber-text-dim)', fontSize: 10, marginTop: 2 }}>
+              {device.last_seen ? dayjs(device.last_seen).format('HH:mm:ss') : ''}
             </div>
           </Card>
         </Col>
@@ -130,13 +195,19 @@ export default function DeviceDetailPage() {
             <div style={{ fontFamily: 'var(--cyber-mono)', fontSize: 13, fontWeight: 500, color: 'var(--cyber-primary)' }}>
               {formatDuration(device.duration_seconds)}
             </div>
+            <div style={{ color: 'var(--cyber-text-dim)', fontSize: 10, marginTop: 2 }}>
+              {device.duration_seconds >= 3600 ? `${(device.duration_seconds / 3600).toFixed(1)}小时` : ''}
+            </div>
           </Card>
         </Col>
         <Col span={6}>
           <Card size="small" style={{ textAlign: 'center' }}>
             <div style={{ color: 'var(--cyber-text-dim)', fontSize: 11, marginBottom: 4, letterSpacing: 0.5 }}>关联WiFi</div>
             <div style={{ fontFamily: 'var(--cyber-mono)', fontSize: 13, fontWeight: 500, color: '#722ed1' }}>
-              {device.connected_wifis.length} 个
+              {device.wifi_count} 个
+            </div>
+            <div style={{ color: 'var(--cyber-text-dim)', fontSize: 10, marginTop: 2 }}>
+              {device.wifi_count > 0 ? `${device.connected_wifis.filter(w => w.ssid).map(w => w.ssid).join(', ')}` : '无关联'}
             </div>
           </Card>
         </Col>
@@ -159,16 +230,36 @@ export default function DeviceDetailPage() {
               {device.mac_address}
             </Tag>
           </Descriptions.Item>
+          <Descriptions.Item label="OUI 前缀">
+            <span style={{ fontFamily: 'var(--cyber-mono)' }}>{device.oui_prefix || '未知'}</span>
+          </Descriptions.Item>
           <Descriptions.Item label="当前状态">
-            <Tag icon={isOnline ? <CheckCircleOutlined /> : <StopOutlined />} color={isOnline ? 'success' : 'error'}>
-              {isOnline ? '在线活跃' : '已离线'}
+            <Tag icon={device.is_online ? <CheckCircleOutlined /> : <StopOutlined />} color={device.is_online ? 'success' : 'error'}>
+              {device.is_online ? '在线活跃' : '已离线'}
             </Tag>
           </Descriptions.Item>
+          <Descriptions.Item label="关联 WiFi 数量">
+            <Space size={4}>
+              <WifiOutlined style={{ color: '#722ed1', fontSize: 12 }} />
+              <span style={{ fontWeight: 500 }}>{device.wifi_count}</span>
+              <span style={{ color: 'var(--cyber-text-dim)' }}>个网络</span>
+            </Space>
+          </Descriptions.Item>
           <Descriptions.Item label="首次出现时间">
-            {device.first_seen ? dayjs(device.first_seen).format('YYYY-MM-DD HH:mm:ss') : '-'}
+            <Space size={4}>
+              <FieldTimeOutlined style={{ color: 'var(--cyber-text-dim)', fontSize: 12 }} />
+              <span style={{ fontFamily: 'var(--cyber-mono)' }}>
+                {device.first_seen ? dayjs(device.first_seen).format('YYYY-MM-DD HH:mm:ss') : '-'}
+              </span>
+            </Space>
           </Descriptions.Item>
           <Descriptions.Item label="最近活动时间">
-            {device.last_seen ? dayjs(device.last_seen).format('YYYY-MM-DD HH:mm:ss') : '-'}
+            <Space size={4}>
+              <FieldTimeOutlined style={{ color: 'var(--cyber-text-dim)', fontSize: 12 }} />
+              <span style={{ fontFamily: 'var(--cyber-mono)' }}>
+                {device.last_seen ? dayjs(device.last_seen).format('YYYY-MM-DD HH:mm:ss') : '-'}
+              </span>
+            </Space>
           </Descriptions.Item>
           <Descriptions.Item label="持续活动时长">
             <Space size={4}>
@@ -178,8 +269,10 @@ export default function DeviceDetailPage() {
               </span>
             </Space>
           </Descriptions.Item>
-          <Descriptions.Item label="关联 WiFi 数量">
-            {device.connected_wifis.length} 个网络
+          <Descriptions.Item label="记录创建时间">
+            <span style={{ fontFamily: 'var(--cyber-mono)', color: 'var(--cyber-text-dim)' }}>
+              {device.create_time ? dayjs(device.create_time).format('YYYY-MM-DD HH:mm:ss') : '-'}
+            </span>
           </Descriptions.Item>
         </Descriptions>
       </Card>
@@ -190,60 +283,7 @@ export default function DeviceDetailPage() {
         style={{ marginBottom: 16 }}
         styles={{ body: { padding: '16px 20px' } }}
       >
-        <Timeline
-          items={[
-            {
-              color: 'green',
-              dot: <LoginOutlined style={{ fontSize: 14 }} />,
-              children: (
-                <div>
-                  <div style={{ fontWeight: 500, fontSize: 13, color: 'var(--cyber-text)' }}>设备首次出现</div>
-                  <div style={{ color: 'var(--cyber-text-dim)', fontSize: 12, fontFamily: 'var(--cyber-mono)' }}>
-                    {device.first_seen ? dayjs(device.first_seen).format('YYYY-MM-DD HH:mm:ss') : '-'}
-                  </div>
-                </div>
-              ),
-            },
-            ...(device.connected_wifis.length > 0 ? [{
-              color: 'purple' as const,
-              dot: <WifiOutlined style={{ fontSize: 14 }} />,
-              children: (
-                <div>
-                  <div style={{ fontWeight: 500, fontSize: 13, color: 'var(--cyber-text)' }}>关联 WiFi 网络</div>
-                  <div style={{ marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                    {device.connected_wifis.map((wifi, i) => (
-                      <Tag key={i} color="#722ed1" style={{ fontFamily: 'var(--cyber-mono)', fontSize: 11, margin: 0 }}>
-                        {wifi.ssid || '未知'}
-                        {wifi.connected_at && (
-                          <span style={{ marginLeft: 6, opacity: 0.7 }}>
-                            {dayjs(wifi.connected_at).format('MM-DD HH:mm')}
-                          </span>
-                        )}
-                      </Tag>
-                    ))}
-                  </div>
-                </div>
-              ),
-            }] : []),
-            {
-              color: isOnline ? 'green' : 'red',
-              dot: isOnline ? <CheckCircleOutlined style={{ fontSize: 14 }} /> : <LogoutOutlined style={{ fontSize: 14 }} />,
-              children: (
-                <div>
-                  <div style={{ fontWeight: 500, fontSize: 13, color: 'var(--cyber-text)' }}>
-                    {isOnline ? '当前在线' : '设备已离线'}
-                  </div>
-                  <div style={{ color: 'var(--cyber-text-dim)', fontSize: 12, fontFamily: 'var(--cyber-mono)' }}>
-                    {isOnline
-                      ? `最近活动: ${device.last_seen ? dayjs(device.last_seen).fromNow() : '-'}`
-                      : `最后活动: ${device.last_seen ? dayjs(device.last_seen).format('YYYY-MM-DD HH:mm:ss') : '-'}`
-                    }
-                  </div>
-                </div>
-              ),
-            },
-          ]}
-        />
+        <Timeline items={timelineItems} />
       </Card>
 
       {/* WiFi connections detail */}
@@ -271,13 +311,19 @@ export default function DeviceDetailPage() {
                   <WifiOutlined style={{ fontSize: 14, color: '#722ed1' }} />
                 </div>
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontWeight: 500, fontSize: 13, fontFamily: 'var(--cyber-mono)' }}>
-                    {wifi.ssid || '未知网络'}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span style={{ fontWeight: 500, fontSize: 13, fontFamily: 'var(--cyber-mono)' }}>
+                      {wifi.ssid || '未知网络'}
+                    </span>
                   </div>
-                  <div style={{ color: 'var(--cyber-text-dim)', fontSize: 11 }}>
-                    连接时间: {wifi.connected_at ? dayjs(wifi.connected_at).format('YYYY-MM-DD HH:mm:ss') : '未知'}
+                  <div style={{ color: 'var(--cyber-text-dim)', fontSize: 11, display: 'flex', gap: 16, marginTop: 2 }}>
+                    <span>连接于: <span style={{ fontFamily: 'var(--cyber-mono)' }}>{wifi.connected_at ? dayjs(wifi.connected_at).format('YYYY-MM-DD HH:mm') : '未知'}</span></span>
+                    {wifi.last_active && (
+                      <span>AP活跃: <span style={{ fontFamily: 'var(--cyber-mono)' }}>{formatRelativeTime(wifi.last_active)}</span></span>
+                    )}
                   </div>
                 </div>
+                <Tag color="#722ed1" style={{ fontSize: 11 }}>ID: {wifi.wifi_id}</Tag>
               </div>
             ))}
           </div>

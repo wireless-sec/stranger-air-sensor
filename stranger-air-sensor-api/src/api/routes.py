@@ -18,12 +18,27 @@ def register_routes(app):
         session = next(get_session())
         try:
             devices = session.query(Device).order_by(desc(Device.update_time)).offset(offset).limit(limit).all()
-            return jsonify([{
-                'id': d.id,
-                'mac_address': d.mac_address,
-                'create_time': d.create_time.isoformat() if d.create_time else None,
-                'update_time': d.update_time.isoformat() if d.update_time else None,
-            } for d in devices])
+            result = []
+            for d in devices:
+                wifi_count = session.query(func.count(DeviceWifi.id)).filter(DeviceWifi.device_id == d.id).scalar()
+                first_seen = d.create_time
+                last_seen = d.update_time
+                duration_seconds = int((last_seen - first_seen).total_seconds()) if first_seen and last_seen else 0
+                is_online = (last_seen and duration_seconds < 3600)
+                oui = d.mac_address[:8].upper() if d.mac_address else None
+                result.append({
+                    'id': d.id,
+                    'mac_address': d.mac_address,
+                    'oui_prefix': oui,
+                    'is_online': is_online,
+                    'wifi_count': wifi_count,
+                    'duration_seconds': duration_seconds,
+                    'first_seen': first_seen.isoformat() if first_seen else None,
+                    'last_seen': last_seen.isoformat() if last_seen else None,
+                    'create_time': d.create_time.isoformat() if d.create_time else None,
+                    'update_time': d.update_time.isoformat() if d.update_time else None,
+                })
+            return jsonify(result)
         finally:
             session.close()
 
@@ -40,19 +55,25 @@ def register_routes(app):
                 wifi = session.query(Wifi).get(a.wifi_id)
                 wifi_list.append({
                     'ssid': wifi.ssid if wifi else None,
+                    'wifi_id': a.wifi_id,
                     'connected_at': a.create_time.isoformat() if a.create_time else None,
+                    'last_active': wifi.last_active_time.isoformat() if wifi and wifi.last_active_time else None,
                 })
             first_seen = d.create_time
             last_seen = d.update_time
             duration_seconds = int((last_seen - first_seen).total_seconds()) if first_seen and last_seen else 0
             is_online = duration_seconds < 3600 if last_seen else False
+            oui = d.mac_address[:8].upper() if d.mac_address else None
+            wifi_count = len(assocs)
             return jsonify({
                 'id': d.id,
                 'mac_address': d.mac_address,
+                'oui_prefix': oui,
                 'first_seen': first_seen.isoformat() if first_seen else None,
                 'last_seen': last_seen.isoformat() if last_seen else None,
                 'duration_seconds': duration_seconds,
                 'is_online': is_online,
+                'wifi_count': wifi_count,
                 'connected_wifis': wifi_list,
                 'create_time': d.create_time.isoformat() if d.create_time else None,
                 'update_time': d.update_time.isoformat() if d.update_time else None,

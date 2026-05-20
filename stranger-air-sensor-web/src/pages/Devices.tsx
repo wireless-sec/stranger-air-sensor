@@ -1,16 +1,29 @@
-import { Table, Tag, Input, Space, Segmented, Card, Row, Col, Statistic } from 'antd';
+import { Table, Tag, Input, Segmented, Card, Row, Col, Statistic } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { RightOutlined, LaptopOutlined, SearchOutlined, CheckCircleOutlined, StopOutlined } from '@ant-design/icons';
+import { RightOutlined, LaptopOutlined, SearchOutlined, CheckCircleOutlined, StopOutlined, WifiOutlined, ClockCircleOutlined } from '@ant-design/icons';
 import { api } from '../api/client';
 import type { Device } from '../types';
 import dayjs from 'dayjs';
+import duration from 'dayjs/plugin/duration';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import 'dayjs/locale/zh-cn';
 
+dayjs.extend(duration);
 dayjs.extend(relativeTime);
 dayjs.locale('zh-cn');
+
+function formatDuration(seconds: number): string {
+  if (seconds < 60) return `${Math.round(seconds)}秒`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}分`;
+  const h = Math.floor(seconds / 3600);
+  if (h >= 24) {
+    const d = Math.floor(h / 24);
+    return `${d}天`;
+  }
+  return `${h}时`;
+}
 
 type FilterMode = 'all' | 'online' | 'offline';
 
@@ -27,9 +40,8 @@ export default function DevicesPage() {
     return () => clearInterval(timer);
   }, []);
 
-  const now = dayjs();
-  const onlineDevices = useMemo(() => devices.filter(d => d.update_time && dayjs(d.update_time).isAfter(now.subtract(1, 'hour'))), [devices]);
-  const offlineDevices = useMemo(() => devices.filter(d => !d.update_time || !dayjs(d.update_time).isAfter(now.subtract(1, 'hour'))), [devices]);
+  const onlineDevices = useMemo(() => devices.filter(d => d.is_online), [devices]);
+  const offlineDevices = useMemo(() => devices.filter(d => !d.is_online), [devices]);
 
   const filtered = useMemo(() => {
     let list = devices;
@@ -37,17 +49,19 @@ export default function DevicesPage() {
     if (filter === 'offline') list = offlineDevices;
     if (search.trim()) {
       const q = search.trim().toLowerCase();
-      list = list.filter(d => d.mac_address.toLowerCase().includes(q));
+      list = list.filter(d => d.mac_address.toLowerCase().includes(q) || (d.oui_prefix && d.oui_prefix.toLowerCase().includes(q)));
     }
     return list;
   }, [devices, filter, search, onlineDevices, offlineDevices]);
+
+  const totalWifiCount = useMemo(() => devices.reduce((sum, d) => sum + d.wifi_count, 0), [devices]);
 
   const columns: ColumnsType<Device> = [
     {
       title: 'MAC 地址',
       dataIndex: 'mac_address',
       key: 'mac_address',
-      width: 180,
+      width: 170,
       render: (mac: string) => (
         <Tag style={{ fontFamily: 'var(--cyber-mono)', fontSize: 12, background: 'rgba(22,119,255,0.06)', borderColor: 'rgba(22,119,255,0.2)', color: '#1677ff' }}>
           {mac}
@@ -55,37 +69,75 @@ export default function DevicesPage() {
       ),
     },
     {
-      title: '状态',
-      key: 'status',
-      width: 80,
-      render: (_, record) => {
-        const isOnline = record.update_time && dayjs(record.update_time).isAfter(now.subtract(1, 'hour'));
-        return (
-          <Tag color={isOnline ? 'green' : 'default'} style={{ fontSize: 11 }}>
-            {isOnline ? '在线' : '离线'}
-          </Tag>
-        );
-      },
+      title: 'OUI',
+      dataIndex: 'oui_prefix',
+      key: 'oui_prefix',
+      width: 100,
+      render: (oui: string | null) => (
+        <span style={{ fontSize: 12, color: 'var(--cyber-text-dim)', fontFamily: 'var(--cyber-mono)' }}>
+          {oui || '-'}
+        </span>
+      ),
     },
     {
-      title: '首次发现',
-      dataIndex: 'create_time',
-      key: 'create_time',
-      width: 160,
-      sorter: (a, b) => (a.create_time || '').localeCompare(b.create_time || ''),
+      title: '状态',
+      key: 'is_online',
+      width: 70,
+      filters: [
+        { text: '在线', value: true },
+        { text: '离线', value: false },
+      ],
+      onFilter: (value, record) => record.is_online === value,
+      render: (_, record) => (
+        <Tag color={record.is_online ? 'green' : 'default'} style={{ fontSize: 11 }}>
+          {record.is_online ? '在线' : '离线'}
+        </Tag>
+      ),
+    },
+    {
+      title: '关联WiFi',
+      dataIndex: 'wifi_count',
+      key: 'wifi_count',
+      width: 80,
+      sorter: (a, b) => a.wifi_count - b.wifi_count,
+      render: (count: number) => (
+        <span style={{ fontSize: 12, fontFamily: 'var(--cyber-mono)', color: count > 0 ? '#722ed1' : 'var(--cyber-text-dim)' }}>
+          <WifiOutlined style={{ marginRight: 4, fontSize: 11 }} />
+          {count}
+        </span>
+      ),
+    },
+    {
+      title: '在线时长',
+      dataIndex: 'duration_seconds',
+      key: 'duration_seconds',
+      width: 90,
+      sorter: (a, b) => a.duration_seconds - b.duration_seconds,
+      render: (sec: number) => (
+        <span style={{ fontSize: 12, fontFamily: 'var(--cyber-mono)', color: 'var(--cyber-primary)' }}>
+          {formatDuration(sec)}
+        </span>
+      ),
+    },
+    {
+      title: '首次出现',
+      dataIndex: 'first_seen',
+      key: 'first_seen',
+      width: 140,
+      sorter: (a, b) => (a.first_seen || '').localeCompare(b.first_seen || ''),
       render: (t: string | null) => (
         <span style={{ color: 'var(--cyber-text-dim)', fontSize: 12, fontFamily: 'var(--cyber-mono)' }}>
-          {t ? dayjs(t).format('YYYY-MM-DD HH:mm') : '-'}
+          {t ? dayjs(t).format('MM-DD HH:mm') : '-'}
         </span>
       ),
     },
     {
       title: '最近活动',
-      dataIndex: 'update_time',
-      key: 'update_time',
-      width: 140,
+      dataIndex: 'last_seen',
+      key: 'last_seen',
+      width: 120,
       defaultSortOrder: 'descend',
-      sorter: (a, b) => (a.update_time || '').localeCompare(b.update_time || ''),
+      sorter: (a, b) => (a.last_seen || '').localeCompare(b.last_seen || ''),
       render: (t: string | null) => (
         <span style={{ color: 'var(--cyber-text-dim)', fontSize: 12, fontFamily: 'var(--cyber-mono)' }}>
           {t ? dayjs(t).fromNow() : '-'}
@@ -117,7 +169,7 @@ export default function DevicesPage() {
       </div>
 
       <Row gutter={16} style={{ marginBottom: 16 }}>
-        <Col span={8}>
+        <Col span={6}>
           <Card size="small" style={{ textAlign: 'center' }}>
             <Statistic
               title="总设备"
@@ -127,7 +179,7 @@ export default function DevicesPage() {
             />
           </Card>
         </Col>
-        <Col span={8}>
+        <Col span={6}>
           <Card size="small" style={{ textAlign: 'center' }}>
             <Statistic
               title="在线"
@@ -137,7 +189,7 @@ export default function DevicesPage() {
             />
           </Card>
         </Col>
-        <Col span={8}>
+        <Col span={6}>
           <Card size="small" style={{ textAlign: 'center' }}>
             <Statistic
               title="离线"
@@ -147,12 +199,22 @@ export default function DevicesPage() {
             />
           </Card>
         </Col>
+        <Col span={6}>
+          <Card size="small" style={{ textAlign: 'center' }}>
+            <Statistic
+              title="WiFi关联总数"
+              value={totalWifiCount}
+              prefix={<WifiOutlined />}
+              valueStyle={{ color: '#722ed1', fontSize: 22, fontFamily: 'var(--cyber-mono)' }}
+            />
+          </Card>
+        </Col>
       </Row>
 
       <div style={{ marginBottom: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <Input
           prefix={<SearchOutlined />}
-          placeholder="搜索 MAC 地址..."
+          placeholder="搜索 MAC 地址或 OUI..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           allowClear

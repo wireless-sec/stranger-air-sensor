@@ -1,6 +1,12 @@
 export interface Device {
   id: number;
   mac_address: string;
+  oui_prefix: string | null;
+  is_online: boolean;
+  wifi_count: number;
+  duration_seconds: number;
+  first_seen: string | null;
+  last_seen: string | null;
   create_time: string | null;
   update_time: string | null;
 }
@@ -48,10 +54,12 @@ export interface TimelineEvent {
 export interface DeviceDetail {
   id: number;
   mac_address: string;
+  oui_prefix: string | null;
   first_seen: string | null;
   last_seen: string | null;
   duration_seconds: number;
   is_online: boolean;
+  wifi_count: number;
   connected_wifis: DeviceWifiConnection[];
   create_time: string | null;
   update_time: string | null;
@@ -59,5 +67,7 @@ export interface DeviceDetail {
 
 export interface DeviceWifiConnection {
   ssid: string | null;
+  wifi_id: number;
   connected_at: string | null;
+  last_active: string | null;
 }
