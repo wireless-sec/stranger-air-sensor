@@ -35,3 +35,12 @@ export interface Stats {
   beacon_count: number;
   association_count: number;
 }
+
+export interface TimelineEvent {
+  device_mac: string;
+  first_seen: string | null;
+  last_seen: string | null;
+  duration_seconds: number;
+  is_online: boolean;
+  connected_wifis: string[];
+}
