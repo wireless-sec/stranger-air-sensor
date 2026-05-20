@@ -1,8 +1,10 @@
 import { ConfigProvider, theme, Layout, Menu } from 'antd';
-import { DashboardOutlined, RadarChartOutlined, FieldTimeOutlined } from '@ant-design/icons';
+import { DashboardOutlined, RadarChartOutlined, FieldTimeOutlined, LaptopOutlined } from '@ant-design/icons';
 import { BrowserRouter, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import Dashboard from './pages/Dashboard';
 import Timeline from './pages/Timeline';
+import Devices from './pages/Devices';
+import DeviceDetail from './pages/DeviceDetail';
 import './styles/theme.css';
 
 const { Sider, Content } = Layout;
@@ -10,6 +12,7 @@ const { Sider, Content } = Layout;
 function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
+  const selectedKey = location.pathname.startsWith('/devices') ? '/devices' : location.pathname;
 
   return (
     <Layout style={{ minHeight: '100vh' }}>
@@ -27,9 +30,10 @@ function AppLayout() {
         </div>
         <Menu
           mode="inline"
-          selectedKeys={[location.pathname]}
+          selectedKeys={[selectedKey]}
           items={[
             { key: '/', icon: <DashboardOutlined />, label: '仪表盘' },
+            { key: '/devices', icon: <LaptopOutlined />, label: '设备列表' },
             { key: '/timeline', icon: <FieldTimeOutlined />, label: '时间线' },
           ]}
           onClick={({ key }) => navigate(key)}
@@ -40,6 +44,8 @@ function AppLayout() {
         <Content style={{ overflow: 'auto', height: '100vh' }}>
           <Routes>
             <Route path="/" element={<Dashboard />} />
+            <Route path="/devices" element={<Devices />} />
+            <Route path="/devices/:id" element={<DeviceDetail />} />
             <Route path="/timeline" element={<Timeline />} />
           </Routes>
         </Content>

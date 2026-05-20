@@ -27,6 +27,39 @@ def register_routes(app):
         finally:
             session.close()
 
+    @app.route('/api/devices/<int:device_id>', methods=['GET'])
+    def get_device(device_id):
+        session = next(get_session())
+        try:
+            d = session.query(Device).get(device_id)
+            if not d:
+                return jsonify({'error': 'Device not found'}), 404
+            assocs = session.query(DeviceWifi).filter(DeviceWifi.device_id == d.id).order_by(desc(DeviceWifi.create_time)).all()
+            wifi_list = []
+            for a in assocs:
+                wifi = session.query(Wifi).get(a.wifi_id)
+                wifi_list.append({
+                    'ssid': wifi.ssid if wifi else None,
+                    'connected_at': a.create_time.isoformat() if a.create_time else None,
+                })
+            first_seen = d.create_time
+            last_seen = d.update_time
+            duration_seconds = int((last_seen - first_seen).total_seconds()) if first_seen and last_seen else 0
+            is_online = duration_seconds < 3600 if last_seen else False
+            return jsonify({
+                'id': d.id,
+                'mac_address': d.mac_address,
+                'first_seen': first_seen.isoformat() if first_seen else None,
+                'last_seen': last_seen.isoformat() if last_seen else None,
+                'duration_seconds': duration_seconds,
+                'is_online': is_online,
+                'connected_wifis': wifi_list,
+                'create_time': d.create_time.isoformat() if d.create_time else None,
+                'update_time': d.update_time.isoformat() if d.update_time else None,
+            })
+        finally:
+            session.close()
+
     @app.route('/api/devices/count', methods=['GET'])
     def count_devices():
         session = next(get_session())
@@ -86,6 +119,36 @@ def register_routes(app):
                     'create_time': a.create_time.isoformat() if a.create_time else None,
                 })
             return jsonify(result)
+        finally:
+            session.close()
+
+    @app.route('/api/timeline', methods=['GET'])
+    def timeline():
+        limit = request.args.get('limit', 100, type=int)
+        session = next(get_session())
+        try:
+            devices = session.query(Device).order_by(desc(Device.update_time)).limit(limit).all()
+            events = []
+            for d in devices:
+                assocs = session.query(DeviceWifi).filter(DeviceWifi.device_id == d.id).all()
+                wifi_names = []
+                for a in assocs:
+                    wifi = session.query(Wifi).get(a.wifi_id)
+                    if wifi:
+                        wifi_names.append(wifi.ssid)
+                first_seen = d.create_time
+                last_seen = d.update_time
+                duration_seconds = int((last_seen - first_seen).total_seconds()) if first_seen and last_seen else 0
+                is_online = duration_seconds < 3600 if last_seen else False
+                events.append({
+                    'device_mac': d.mac_address,
+                    'first_seen': first_seen.isoformat() if first_seen else None,
+                    'last_seen': last_seen.isoformat() if last_seen else None,
+                    'duration_seconds': duration_seconds,
+                    'is_online': is_online,
+                    'connected_wifis': wifi_names,
+                })
+            return jsonify(events)
         finally:
             session.close()
 

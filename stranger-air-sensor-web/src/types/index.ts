@@ -44,3 +44,20 @@ export interface TimelineEvent {
   is_online: boolean;
   connected_wifis: string[];
 }
+
+export interface DeviceDetail {
+  id: number;
+  mac_address: string;
+  first_seen: string | null;
+  last_seen: string | null;
+  duration_seconds: number;
+  is_online: boolean;
+  connected_wifis: DeviceWifiConnection[];
+  create_time: string | null;
+  update_time: string | null;
+}
+
+export interface DeviceWifiConnection {
+  ssid: string | null;
+  connected_at: string | null;
+}
