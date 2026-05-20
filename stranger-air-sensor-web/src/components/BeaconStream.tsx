@@ -46,7 +46,7 @@ export default function BeaconStream() {
         fontSize: 11.5,
         lineHeight: 1.7,
         color: 'var(--cyber-success)',
-        background: 'var(--cyber-surface-alt)',
+        background: '#1d2129',
         padding: '10px 14px',
         maxHeight: 420,
         overflowY: 'auto',

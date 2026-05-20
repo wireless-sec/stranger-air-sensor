@@ -1,16 +1,16 @@
 :root {
-  --cyber-bg: #1a1d2e;
-  --cyber-surface: #22263a;
-  --cyber-surface-alt: #2a2f45;
-  --cyber-border: #333854;
-  --cyber-border-light: #444b68;
-  --cyber-primary: #6cb4ee;
-  --cyber-secondary: #e8668a;
-  --cyber-accent: #9b7af7;
-  --cyber-success: #5fd496;
-  --cyber-warning: #f0b35a;
-  --cyber-text: #d4d8e8;
-  --cyber-text-dim: #8b91ab;
+  --cyber-bg: #f0f2f5;
+  --cyber-surface: #ffffff;
+  --cyber-surface-alt: #f7f8fa;
+  --cyber-border: #e5e6eb;
+  --cyber-border-light: #c9cdd4;
+  --cyber-primary: #1677ff;
+  --cyber-secondary: #eb2f96;
+  --cyber-accent: #722ed1;
+  --cyber-success: #52c41a;
+  --cyber-warning: #faad14;
+  --cyber-text: #1d2129;
+  --cyber-text-dim: #86909c;
   --cyber-mono: 'JetBrains Mono', 'Fira Code', 'SF Mono', Consolas, 'Liberation Mono', Menlo, monospace;
 }
 
@@ -43,12 +43,12 @@
 
 .ant-menu-item:hover {
   color: var(--cyber-primary) !important;
-  background: rgba(108, 180, 238, 0.08) !important;
+  background: rgba(22, 119, 255, 0.06) !important;
 }
 
 .ant-menu-item-selected {
   color: var(--cyber-primary) !important;
-  background: rgba(108, 180, 238, 0.12) !important;
+  background: rgba(22, 119, 255, 0.08) !important;
 }
 
 .ant-menu-item-selected::after {
@@ -91,7 +91,7 @@
 
 .stat-card:hover {
   border-color: var(--cyber-border-light) !important;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
 }
 
 .stat-card .ant-statistic-title {
@@ -128,7 +128,7 @@
 }
 
 .ant-table-tbody > tr:hover > td {
-  background: rgba(108, 180, 238, 0.04) !important;
+  background: rgba(22, 119, 255, 0.04) !important;
 }
 
 .ant-table-placeholder {
@@ -141,7 +141,7 @@
 
 /* ---- Pagination ---- */
 .ant-pagination .ant-pagination-item {
-  background: var(--cyber-surface-alt) !important;
+  background: var(--cyber-surface) !important;
   border-color: var(--cyber-border) !important;
 }
 
@@ -295,13 +295,13 @@
 }
 
 .tl-node-online {
-  background: rgba(95, 212, 150, 0.15);
+  background: rgba(82, 196, 26, 0.1);
   border: 2px solid var(--cyber-success);
   color: var(--cyber-success);
 }
 
 .tl-node-offline {
-  background: rgba(232, 102, 138, 0.15);
+  background: rgba(235, 47, 150, 0.1);
   border: 2px solid var(--cyber-secondary);
   color: var(--cyber-secondary);
 }
@@ -311,8 +311,8 @@
   flex-grow: 1;
   background: linear-gradient(
     180deg,
-    rgba(108, 180, 238, 0.25) 0%,
-    rgba(108, 180, 238, 0.06) 100%
+    rgba(22, 119, 255, 0.2) 0%,
+    rgba(22, 119, 255, 0.04) 100%
   );
   min-height: 16px;
   margin-top: 4px;
@@ -331,19 +331,19 @@
 }
 
 .tl-card-online {
-  border: 1px solid rgba(95, 212, 150, 0.2);
+  border: 1px solid rgba(82, 196, 26, 0.25);
 }
 
 .tl-card-online:hover {
-  border-color: rgba(95, 212, 150, 0.4);
+  border-color: rgba(82, 196, 26, 0.5);
 }
 
 .tl-card-offline {
-  border: 1px solid rgba(232, 102, 138, 0.2);
+  border: 1px solid rgba(235, 47, 150, 0.25);
 }
 
 .tl-card-offline:hover {
-  border-color: rgba(232, 102, 138, 0.4);
+  border-color: rgba(235, 47, 150, 0.5);
 }
 
 .tl-card-row {
@@ -426,12 +426,13 @@
 
 /* ---- Segmented override ---- */
 .ant-segmented {
-  background: var(--cyber-surface) !important;
+  background: var(--cyber-surface-alt) !important;
   border-radius: 6px !important;
 }
 
 .ant-segmented-item-selected {
-  background: rgba(108, 180, 238, 0.12) !important;
+  background: var(--cyber-surface) !important;
+  color: var(--cyber-primary) !important;
 }
 
 .ant-segmented-item-label {
@@ -440,5 +441,5 @@
 }
 
 .ant-segmented-thumb {
-  background: rgba(108, 180, 238, 0.1) !important;
+  background: var(--cyber-surface) !important;
 }

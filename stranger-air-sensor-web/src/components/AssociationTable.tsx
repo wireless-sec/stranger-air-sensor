@@ -12,7 +12,7 @@ const columns: ColumnsType<Association> = [
     key: 'device_mac',
     width: 160,
     render: (mac: string | null) => (
-      <Tag style={{ fontFamily: 'var(--cyber-mono)', fontSize: 11, background: 'rgba(108,180,238,0.1)', borderColor: 'rgba(108,180,238,0.3)', color: 'var(--cyber-primary)' }}>
+      <Tag style={{ fontFamily: 'var(--cyber-mono)', fontSize: 11, background: 'rgba(22,119,255,0.06)', borderColor: 'rgba(22,119,255,0.2)', color: '#1677ff' }}>
         {mac || '-'}
       </Tag>
     ),
@@ -22,7 +22,7 @@ const columns: ColumnsType<Association> = [
     dataIndex: 'wifi_ssid',
     key: 'wifi_ssid',
     render: (ssid: string | null) => (
-      <Tag style={{ fontFamily: 'var(--cyber-mono)', fontSize: 11, background: 'rgba(155,122,247,0.1)', borderColor: 'rgba(155,122,247,0.3)', color: 'var(--cyber-accent)' }}>
+      <Tag style={{ fontFamily: 'var(--cyber-mono)', fontSize: 11, background: 'rgba(114,46,209,0.06)', borderColor: 'rgba(114,46,209,0.2)', color: '#722ed1' }}>
         {ssid || '-'}
       </Tag>
     ),

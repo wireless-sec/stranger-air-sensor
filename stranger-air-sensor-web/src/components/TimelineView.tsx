@@ -135,7 +135,7 @@ export default function TimelineView() {
                 <div className="tl-card-row">
                   <Space size={8}>
                     <Tag
-                      color={event.is_online ? '#5fd496' : '#e8668a'}
+                      color={event.is_online ? '#52c41a' : '#eb2f96'}
                       style={{ fontFamily: 'var(--cyber-mono)', fontSize: 12, margin: 0 }}
                     >
                       {event.device_mac}
@@ -170,7 +170,7 @@ export default function TimelineView() {
                   <div className="tl-wifi-row">
                     <WifiOutlined style={{ color: 'var(--cyber-accent)', fontSize: 11 }} />
                     {event.connected_wifis.map((ssid) => (
-                      <Tag key={ssid} color="#9b7af7" style={{ fontSize: 11, margin: 0 }}>
+                      <Tag key={ssid} color="#722ed1" style={{ fontSize: 11, margin: 0 }}>
                         {ssid}
                       </Tag>
                     ))}

@@ -17,7 +17,7 @@ const columns: ColumnsType<Device> = [
     key: 'mac_address',
     width: 160,
     render: (mac: string) => (
-      <Tag style={{ fontFamily: 'var(--cyber-mono)', fontSize: 11, background: 'rgba(108,180,238,0.1)', borderColor: 'rgba(108,180,238,0.3)', color: 'var(--cyber-primary)' }}>
+      <Tag style={{ fontFamily: 'var(--cyber-mono)', fontSize: 11, background: 'rgba(22,119,255,0.06)', borderColor: 'rgba(22,119,255,0.2)', color: '#1677ff' }}>
         {mac}
       </Tag>
     ),

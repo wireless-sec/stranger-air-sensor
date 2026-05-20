@@ -50,7 +50,7 @@ function AppLayout() {
 
 export default function App() {
   return (
-    <ConfigProvider theme={{ algorithm: theme.darkAlgorithm }}>
+    <ConfigProvider theme={{ algorithm: theme.defaultAlgorithm }}>
       <BrowserRouter>
         <AppLayout />
       </BrowserRouter>

@@ -10,10 +10,10 @@ import { api } from '../api/client';
 import type { Stats } from '../types';
 
 const cards = [
-  { key: 'device_count' as const, label: '检测设备', icon: DesktopOutlined, color: '#6cb4ee' },
-  { key: 'wifi_count' as const, label: 'WiFi AP', icon: WifiOutlined, color: '#9b7af7' },
-  { key: 'beacon_count' as const, label: '信标包', icon: ThunderboltOutlined, color: '#e8668a' },
-  { key: 'association_count' as const, label: '关联数', icon: LinkOutlined, color: '#5fd496' },
+  { key: 'device_count' as const, label: '检测设备', icon: DesktopOutlined, color: '#1677ff' },
+  { key: 'wifi_count' as const, label: 'WiFi AP', icon: WifiOutlined, color: '#722ed1' },
+  { key: 'beacon_count' as const, label: '信标包', icon: ThunderboltOutlined, color: '#eb2f96' },
+  { key: 'association_count' as const, label: '关联数', icon: LinkOutlined, color: '#52c41a' },
 ];
 
 export default function StatsCards() {
