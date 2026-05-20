@@ -1,7 +1,8 @@
 import { ConfigProvider, theme, Layout, Menu } from 'antd';
-import { DashboardOutlined } from '@ant-design/icons';
+import { DashboardOutlined, RadarChartOutlined, FieldTimeOutlined } from '@ant-design/icons';
 import { BrowserRouter, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import Dashboard from './pages/Dashboard';
+import Timeline from './pages/Timeline';
 import './styles/theme.css';
 
 const { Sider, Content } = Layout;
@@ -12,22 +13,37 @@ function AppLayout() {
 
   return (
     <Layout style={{ minHeight: '100vh' }}>
-      <Sider width={200} breakpoint="lg" collapsedWidth={0}>
-        <div style={{ padding: '16px 24px', borderBottom: '1px solid var(--cyber-border)' }}>
-          <span className="neon-text" style={{ fontSize: 16, fontWeight: 700 }}>SAS</span>
+      <Sider
+        width={180}
+        breakpoint="lg"
+        collapsedWidth={0}
+        style={{ overflow: 'auto', height: '100vh', position: 'fixed', left: 0, top: 0, bottom: 0 }}
+      >
+        <div style={{ padding: '20px 16px 16px', display: 'flex', alignItems: 'center', gap: 10, borderBottom: '1px solid var(--cyber-border)' }}>
+          <RadarChartOutlined style={{ color: 'var(--cyber-primary)', fontSize: 22 }} />
+          <span style={{ color: 'var(--cyber-primary)', fontSize: 15, fontWeight: 700, fontFamily: 'var(--cyber-mono)', letterSpacing: 1 }}>
+            SAS
+          </span>
         </div>
         <Menu
           mode="inline"
           selectedKeys={[location.pathname]}
-          items={[{ key: '/', icon: <DashboardOutlined />, label: '仪表盘' }]}
+          items={[
+            { key: '/', icon: <DashboardOutlined />, label: '仪表盘' },
+            { key: '/timeline', icon: <FieldTimeOutlined />, label: '时间线' },
+          ]}
           onClick={({ key }) => navigate(key)}
+          style={{ marginTop: 8 }}
         />
       </Sider>
-      <Content>
-        <Routes>
-          <Route path="/" element={<Dashboard />} />
-        </Routes>
-      </Content>
+      <Layout style={{ marginLeft: 180, transition: 'margin-left 0.2s' }}>
+        <Content style={{ overflow: 'auto', height: '100vh' }}>
+          <Routes>
+            <Route path="/" element={<Dashboard />} />
+            <Route path="/timeline" element={<Timeline />} />
+          </Routes>
+        </Content>
+      </Layout>
     </Layout>
   );
 }
