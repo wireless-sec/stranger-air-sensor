@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Timeline, Card, Tag, Space, Badge, Segmented, Empty, Spin } from 'antd';
+import { Tag, Space, Segmented, Empty, Spin } from 'antd';
 import {
   LoginOutlined,
   LogoutOutlined,
   ClockCircleOutlined,
   WifiOutlined,
+  ThunderboltOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import duration from 'dayjs/plugin/duration';
@@ -37,7 +38,7 @@ export default function TimelineView() {
       const data = await api.timeline(200);
       setEvents(data);
     } catch {
-      // silently ignore fetch errors
+      // silently ignore
     } finally {
       setLoading(false);
     }
@@ -68,26 +69,26 @@ export default function TimelineView() {
 
   return (
     <div>
-      <Card
-        size="small"
-        style={{ marginBottom: 16, background: 'var(--cyber-surface)', border: '1px solid var(--cyber-border)' }}
-      >
-        <Space size="large" wrap>
-          <Space>
-            <Badge color="#00e676" />
-            <span style={{ color: 'var(--cyber-text-dim)', fontSize: 13 }}>在线 {onlineCount}</span>
-          </Space>
-          <Space>
-            <Badge color="#ff2d78" />
-            <span style={{ color: 'var(--cyber-text-dim)', fontSize: 13 }}>离线 {offlineCount}</span>
-          </Space>
-          <Space>
-            <ClockCircleOutlined style={{ color: 'var(--cyber-primary)' }} />
-            <span style={{ color: 'var(--cyber-text-dim)', fontSize: 13 }}>总计 {events.length}</span>
-          </Space>
-        </Space>
-      </Card>
+      {/* Stats bar */}
+      <div className="tl-stats-bar">
+        <div className="tl-stat">
+          <span className="tl-stat-dot" style={{ background: '#00e676', boxShadow: '0 0 8px rgba(0,230,118,0.6)' }} />
+          <span className="tl-stat-label">在线</span>
+          <span className="tl-stat-value" style={{ color: '#00e676' }}>{onlineCount}</span>
+        </div>
+        <div className="tl-stat">
+          <span className="tl-stat-dot" style={{ background: '#ff2d78', boxShadow: '0 0 8px rgba(255,45,120,0.6)' }} />
+          <span className="tl-stat-label">离线</span>
+          <span className="tl-stat-value" style={{ color: '#ff2d78' }}>{offlineCount}</span>
+        </div>
+        <div className="tl-stat">
+          <ClockCircleOutlined style={{ color: 'var(--cyber-primary)', fontSize: 10, marginRight: 4 }} />
+          <span className="tl-stat-label">总计</span>
+          <span className="tl-stat-value" style={{ color: 'var(--cyber-primary)' }}>{events.length}</span>
+        </div>
+      </div>
 
+      {/* Filter */}
       <Segmented
         value={filter}
         onChange={(v) => setFilter(v as FilterMode)}
@@ -96,84 +97,92 @@ export default function TimelineView() {
           { label: `在线 (${onlineCount})`, value: 'online' },
           { label: `离线 (${offlineCount})`, value: 'offline' },
         ]}
-        style={{ marginBottom: 20, background: 'var(--cyber-surface)' }}
+        style={{ marginBottom: 24, background: 'var(--cyber-surface)' }}
       />
 
+      {/* Timeline */}
       {filtered.length === 0 ? (
-        <Empty
-          description="暂无时间线数据"
-          style={{ marginTop: 60 }}
-        />
+        <Empty description="暂无时间线数据" style={{ marginTop: 60 }} />
       ) : (
-        <Timeline
-          mode="left"
-          items={filtered.map((event) => ({
-            color: event.is_online ? '#00e676' : '#ff2d78',
-            dot: event.is_online ? (
-              <LoginOutlined style={{ fontSize: 16, color: '#00e676' }} />
-            ) : (
-              <LogoutOutlined style={{ fontSize: 16, color: '#ff2d78' }} />
-            ),
-            children: (
-              <Card
-                size="small"
-                style={{
-                  background: 'var(--cyber-surface)',
-                  border: `1px solid ${event.is_online ? 'rgba(0,230,118,0.2)' : 'rgba(255,45,120,0.2)'}`,
-                  borderRadius: 8,
-                  marginBottom: 4,
-                }}
-                styles={{ body: { padding: '12px 16px' } }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                  <Space size="middle" wrap>
+        <div className="tl-track">
+          {filtered.map((event, i) => (
+            <div
+              key={event.device_mac}
+              className="tl-item fade-in-up"
+              style={{ animationDelay: `${i * 40}ms` }}
+            >
+              {/* Left: time column */}
+              <div className="tl-time">
+                <span className="tl-time-primary">
+                  {event.first_seen ? dayjs(event.first_seen).format('HH:mm:ss') : '--:--:--'}
+                </span>
+                <span className="tl-time-secondary">
+                  {event.first_seen ? dayjs(event.first_seen).format('MM-DD') : '--'}
+                </span>
+              </div>
+
+              {/* Center: node + line */}
+              <div className="tl-node-col">
+                <div className={`tl-node ${event.is_online ? 'tl-node-online' : 'tl-node-offline'}`}>
+                  {event.is_online ? <LoginOutlined /> : <LogoutOutlined />}
+                </div>
+                {i < filtered.length - 1 && <div className="tl-line" />}
+              </div>
+
+              {/* Right: card */}
+              <div className={`tl-card ${event.is_online ? 'tl-card-online' : 'tl-card-offline'}`}>
+                {/* Row 1: MAC + status + duration */}
+                <div className="tl-card-row">
+                  <Space size={8}>
                     <Tag
                       color={event.is_online ? '#00e676' : '#ff2d78'}
                       style={{ fontFamily: 'var(--cyber-mono)', fontSize: 12, margin: 0 }}
                     >
                       {event.device_mac}
                     </Tag>
-                    <Badge
-                      status={event.is_online ? 'success' : 'error'}
-                      text={
-                        <span style={{ color: event.is_online ? '#00e676' : '#ff2d78', fontSize: 12 }}>
-                          {event.is_online ? '在线' : '离线'}
-                        </span>
-                      }
-                    />
+                    <span
+                      className="tl-status-badge"
+                      style={{ color: event.is_online ? '#00e676' : '#ff2d78' }}
+                    >
+                      <span
+                        className="tl-status-dot"
+                        style={{
+                          background: event.is_online ? '#00e676' : '#ff2d78',
+                          boxShadow: event.is_online
+                            ? '0 0 6px rgba(0,230,118,0.8)'
+                            : '0 0 6px rgba(255,45,120,0.8)',
+                        }}
+                      />
+                      {event.is_online ? '在线' : '离线'}
+                    </span>
                   </Space>
-                  <span style={{ color: 'var(--cyber-primary)', fontFamily: 'var(--cyber-mono)', fontSize: 12 }}>
+                  <span className="tl-duration">
+                    <ThunderboltOutlined style={{ marginRight: 4 }} />
                     {formatDuration(event.duration_seconds)}
                   </span>
                 </div>
-                <div style={{ marginTop: 8, display: 'flex', gap: 24, flexWrap: 'wrap', fontSize: 12, color: 'var(--cyber-text-dim)' }}>
-                  <span>
-                    到达 {event.first_seen ? dayjs(event.first_seen).format('MM-DD HH:mm:ss') : '--'}
-                  </span>
-                  <span>
-                    最后活动 {event.last_seen ? dayjs(event.last_seen).fromNow() : '--'}
-                  </span>
+
+                {/* Row 2: timestamps */}
+                <div className="tl-card-row tl-card-meta">
+                  <span>到达 {event.first_seen ? dayjs(event.first_seen).format('MM-DD HH:mm:ss') : '--'}</span>
+                  <span>最后活动 {event.last_seen ? dayjs(event.last_seen).fromNow() : '--'}</span>
                 </div>
+
+                {/* Row 3: connected wifis */}
                 {event.connected_wifis.length > 0 && (
-                  <div style={{ marginTop: 8 }}>
-                    <Space size={4} wrap>
-                      <WifiOutlined style={{ color: 'var(--cyber-accent)', fontSize: 11 }} />
-                      {event.connected_wifis.map((ssid) => (
-                        <Tag
-                          key={ssid}
-                          color="#7c4dff"
-                          style={{ fontSize: 11, margin: 0 }}
-                        >
-                          {ssid}
-                        </Tag>
-                      ))}
-                    </Space>
+                  <div className="tl-wifi-row">
+                    <WifiOutlined style={{ color: 'var(--cyber-accent)', fontSize: 11 }} />
+                    {event.connected_wifis.map((ssid) => (
+                      <Tag key={ssid} color="#7c4dff" style={{ fontSize: 11, margin: 0 }}>
+                        {ssid}
+                      </Tag>
+                    ))}
                   </div>
                 )}
-              </Card>
-            ),
-          }))}
-        />
+              </div>
+            </div>
+          ))}
+        </div>
       )}
     </div>
   );
