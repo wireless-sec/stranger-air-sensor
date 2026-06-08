@@ -72,8 +72,32 @@ def _run_cmd(cmd: List[str]) -> bool:
 def setup_monitor_mode() -> bool:
     """Create a monitor-mode interface on the configured PHY."""
     logger.info(f"Setting up monitor mode: {MONITOR_IFACE} on {WIFI_PHY}")
+
+    # Remove any existing monitor interface
     _run_cmd(["sudo", "ip", "link", "set", MONITOR_IFACE, "down"])
     _run_cmd(["sudo", "iw", "dev", MONITOR_IFACE, "del"])
+
+    # Find and remove ALL existing interfaces on this PHY (managed, AP, etc.)
+    # so the monitor interface can control the channel without conflicts.
+    # Without this, "iw dev mon0 set channel N" fails with "Device or resource busy".
+    try:
+        result = subprocess.run(
+            ["iw", "dev"], capture_output=True, text=True, timeout=10
+        )
+        current_phy = None
+        for line in result.stdout.splitlines():
+            stripped = line.strip()
+            if stripped.startswith("phy#"):
+                current_phy = stripped  # e.g. "phy#1"
+            elif stripped.startswith("Interface ") and current_phy == f"phy#{WIFI_PHY.replace('phy', '')}":
+                iface_name = stripped.split()[1]
+                if iface_name != MONITOR_IFACE:
+                    logger.info(f"Removing existing interface {iface_name} from {WIFI_PHY}")
+                    _run_cmd(["sudo", "ip", "link", "set", iface_name, "down"])
+                    _run_cmd(["sudo", "iw", "dev", iface_name, "del"])
+    except Exception as e:
+        logger.warning(f"Failed to enumerate interfaces: {e}")
+
     if not _run_cmd(["sudo", "iw", WIFI_PHY, "interface", "add", MONITOR_IFACE, "type", "monitor"]):
         logger.error("Failed to create monitor interface")
         return False
