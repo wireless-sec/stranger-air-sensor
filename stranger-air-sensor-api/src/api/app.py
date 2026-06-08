@@ -5,6 +5,7 @@ from flask_cors import CORS
 from flask_socketio import SocketIO
 
 from src.api.routes import register_routes
+from src.api.sensor_routes import register_sensor_routes
 from src.api.ws import register_socketio
 
 app = Flask(__name__)
@@ -12,6 +13,7 @@ CORS(app, resources={r"/api/*": {"origins": "*"}})
 socketio = SocketIO(app, cors_allowed_origins="*", async_mode="threading")
 
 register_routes(app)
+register_sensor_routes(app)
 register_socketio(socketio)
 
 if __name__ == '__main__':

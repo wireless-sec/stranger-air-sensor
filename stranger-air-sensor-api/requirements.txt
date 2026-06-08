@@ -7,3 +7,4 @@ scapy==2.5.0
 redis==5.0.7
 flask-cors==4.0.1
 flask-socketio==5.3.6
+requests==2.32.3
