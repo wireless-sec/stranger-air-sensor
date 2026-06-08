@@ -19,3 +19,5 @@ class BeaconPackage(Base, TimestampMixin):
     capabilities: Mapped[Optional[str]] = mapped_column(String, nullable=True)
     timestamp: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
     beacon_interval: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    signal_strength: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    channel: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
