@@ -1,9 +1,17 @@
 # stranger-air-sensor-api/src/api/routes.py
+import json
+import logging
+
+import redis
 from flask import jsonify, request
 from sqlalchemy import desc, func
 
+from src.config import REDIS_URL
 from src.db.device_database import get_session
 from src.models import Device, Wifi, BeaconPackage, DeviceWifi
+
+logger = logging.getLogger(__name__)
+redis_client = redis.from_url(REDIS_URL)
 
 
 def register_routes(app):
@@ -11,6 +19,9 @@ def register_routes(app):
     def health():
         return jsonify({'status': 'ok'})
 
+    # ------------------------------------------------------------------
+    # Devices
+    # ------------------------------------------------------------------
     @app.route('/api/devices', methods=['GET'])
     def list_devices():
         limit = request.args.get('limit', 50, type=int)
@@ -30,6 +41,8 @@ def register_routes(app):
                     'id': d.id,
                     'mac_address': d.mac_address,
                     'oui_prefix': oui,
+                    'is_known': d.is_known,
+                    'is_random_mac': d.is_random_mac,
                     'is_online': is_online,
                     'wifi_count': wifi_count,
                     'duration_seconds': duration_seconds,
@@ -69,6 +82,8 @@ def register_routes(app):
                 'id': d.id,
                 'mac_address': d.mac_address,
                 'oui_prefix': oui,
+                'is_known': d.is_known,
+                'is_random_mac': d.is_random_mac,
                 'first_seen': first_seen.isoformat() if first_seen else None,
                 'last_seen': last_seen.isoformat() if last_seen else None,
                 'duration_seconds': duration_seconds,
@@ -85,11 +100,130 @@ def register_routes(app):
     def count_devices():
         session = next(get_session())
         try:
-            count = session.query(func.count(Device.id)).scalar()
-            return jsonify({'count': count})
+            total = session.query(func.count(Device.id)).scalar()
+            known = session.query(func.count(Device.id)).filter(Device.is_known == True).scalar()
+            strangers = total - known
+            random_mac = session.query(func.count(Device.id)).filter(Device.is_random_mac == True).scalar()
+            return jsonify({
+                'total': total,
+                'known': known,
+                'strangers': strangers,
+                'random_mac': random_mac,
+            })
         finally:
             session.close()
 
+    # ------------------------------------------------------------------
+    # Stranger management
+    # ------------------------------------------------------------------
+    @app.route('/api/devices/strangers', methods=['GET'])
+    def list_strangers():
+        """List all unknown (stranger) devices, most recently seen first."""
+        limit = request.args.get('limit', 50, type=int)
+        offset = request.args.get('offset', 0, type=int)
+        session = next(get_session())
+        try:
+            devices = (
+                session.query(Device)
+                .filter(Device.is_known == False)
+                .order_by(desc(Device.update_time))
+                .offset(offset)
+                .limit(limit)
+                .all()
+            )
+            result = []
+            for d in devices:
+                first_seen = d.create_time
+                last_seen = d.update_time
+                duration_seconds = int((last_seen - first_seen).total_seconds()) if first_seen and last_seen else 0
+                is_online = (last_seen and duration_seconds < 3600)
+                oui = d.mac_address[:8].upper() if d.mac_address else None
+                result.append({
+                    'id': d.id,
+                    'mac_address': d.mac_address,
+                    'oui_prefix': oui,
+                    'is_known': d.is_known,
+                    'is_random_mac': d.is_random_mac,
+                    'is_online': is_online,
+                    'first_seen': first_seen.isoformat() if first_seen else None,
+                    'last_seen': last_seen.isoformat() if last_seen else None,
+                    'duration_seconds': duration_seconds,
+                })
+            return jsonify(result)
+        finally:
+            session.close()
+
+    @app.route('/api/devices/<int:device_id>/mark-known', methods=['POST'])
+    def mark_device_known(device_id):
+        """Mark a single device as known."""
+        session = next(get_session())
+        try:
+            d = session.query(Device).get(device_id)
+            if not d:
+                return jsonify({'error': 'Device not found'}), 404
+            d.is_known = True
+            session.commit()
+            return jsonify({
+                'id': d.id,
+                'mac_address': d.mac_address,
+                'is_known': d.is_known,
+            })
+        except Exception as e:
+            session.rollback()
+            logger.error(f"Mark device known failed: {e}")
+            return jsonify({'error': str(e)}), 500
+        finally:
+            session.close()
+
+    @app.route('/api/devices/mark-known-batch', methods=['POST'])
+    def mark_devices_known_batch():
+        """Mark multiple devices as known by IDs."""
+        data = request.get_json()
+        if not data or 'device_ids' not in data:
+            return jsonify({'error': 'Missing device_ids field'}), 400
+        device_ids = data['device_ids']
+        if not isinstance(device_ids, list) or not device_ids:
+            return jsonify({'error': 'device_ids must be a non-empty list'}), 400
+
+        session = next(get_session())
+        try:
+            updated = (
+                session.query(Device)
+                .filter(Device.id.in_(device_ids), Device.is_known == False)
+                .update({Device.is_known: True}, synchronize_session='fetch')
+            )
+            session.commit()
+            return jsonify({'updated': updated})
+        except Exception as e:
+            session.rollback()
+            logger.error(f"Batch mark-known failed: {e}")
+            return jsonify({'error': str(e)}), 500
+        finally:
+            session.close()
+
+    @app.route('/api/devices/mark-all-known', methods=['POST'])
+    def mark_all_known():
+        """Mark ALL current devices as known (baseline snapshot)."""
+        session = next(get_session())
+        try:
+            updated = (
+                session.query(Device)
+                .filter(Device.is_known == False)
+                .update({Device.is_known: True}, synchronize_session='fetch')
+            )
+            session.commit()
+            logger.info(f"Marked {updated} devices as known (baseline)")
+            return jsonify({'updated': updated})
+        except Exception as e:
+            session.rollback()
+            logger.error(f"Mark-all-known failed: {e}")
+            return jsonify({'error': str(e)}), 500
+        finally:
+            session.close()
+
+    # ------------------------------------------------------------------
+    # Wifis
+    # ------------------------------------------------------------------
     @app.route('/api/wifis', methods=['GET'])
     def list_wifis():
         limit = request.args.get('limit', 50, type=int)
@@ -105,6 +239,9 @@ def register_routes(app):
         finally:
             session.close()
 
+    # ------------------------------------------------------------------
+    # Beacons
+    # ------------------------------------------------------------------
     @app.route('/api/beacons', methods=['GET'])
     def list_beacons():
         limit = request.args.get('limit', 100, type=int)
@@ -118,11 +255,16 @@ def register_routes(app):
                 'capabilities': b.capabilities,
                 'timestamp': b.timestamp,
                 'beacon_interval': b.beacon_interval,
+                'signal_strength': b.signal_strength,
+                'channel': b.channel,
                 'create_time': b.create_time.isoformat() if b.create_time else None,
             } for b in beacons])
         finally:
             session.close()
 
+    # ------------------------------------------------------------------
+    # Associations
+    # ------------------------------------------------------------------
     @app.route('/api/associations', methods=['GET'])
     def list_associations():
         limit = request.args.get('limit', 50, type=int)
@@ -143,6 +285,9 @@ def register_routes(app):
         finally:
             session.close()
 
+    # ------------------------------------------------------------------
+    # Timeline
+    # ------------------------------------------------------------------
     @app.route('/api/timeline', methods=['GET'])
     def timeline():
         limit = request.args.get('limit', 100, type=int)
@@ -163,6 +308,8 @@ def register_routes(app):
                 is_online = duration_seconds < 3600 if last_seen else False
                 events.append({
                     'device_mac': d.mac_address,
+                    'is_known': d.is_known,
+                    'is_random_mac': d.is_random_mac,
                     'first_seen': first_seen.isoformat() if first_seen else None,
                     'last_seen': last_seen.isoformat() if last_seen else None,
                     'duration_seconds': duration_seconds,
@@ -173,12 +320,18 @@ def register_routes(app):
         finally:
             session.close()
 
+    # ------------------------------------------------------------------
+    # Stats
+    # ------------------------------------------------------------------
     @app.route('/api/stats', methods=['GET'])
     def stats():
         session = next(get_session())
         try:
             return jsonify({
                 'device_count': session.query(func.count(Device.id)).scalar(),
+                'known_count': session.query(func.count(Device.id)).filter(Device.is_known == True).scalar(),
+                'stranger_count': session.query(func.count(Device.id)).filter(Device.is_known == False).scalar(),
+                'random_mac_count': session.query(func.count(Device.id)).filter(Device.is_random_mac == True).scalar(),
                 'wifi_count': session.query(func.count(Wifi.id)).scalar(),
                 'beacon_count': session.query(func.count(BeaconPackage.id)).scalar(),
                 'association_count': session.query(func.count(DeviceWifi.id)).scalar(),

@@ -2,6 +2,8 @@ export interface Device {
   id: number;
   mac_address: string;
   oui_prefix: string | null;
+  is_known: boolean;
+  is_random_mac: boolean;
   is_online: boolean;
   wifi_count: number;
   duration_seconds: number;
@@ -37,6 +39,9 @@ export interface Association {
 
 export interface Stats {
   device_count: number;
+  known_count: number;
+  stranger_count: number;
+  random_mac_count: number;
   wifi_count: number;
   beacon_count: number;
   association_count: number;
@@ -44,6 +49,8 @@ export interface Stats {
 
 export interface TimelineEvent {
   device_mac: string;
+  is_known: boolean;
+  is_random_mac: boolean;
   first_seen: string | null;
   last_seen: string | null;
   duration_seconds: number;
@@ -55,6 +62,8 @@ export interface DeviceDetail {
   id: number;
   mac_address: string;
   oui_prefix: string | null;
+  is_known: boolean;
+  is_random_mac: boolean;
   first_seen: string | null;
   last_seen: string | null;
   duration_seconds: number;

@@ -17,6 +17,17 @@ from src.models import Device, Wifi, BeaconPackage, DeviceWifi
 logger = logging.getLogger(__name__)
 redis_client = redis.from_url(REDIS_URL)
 
+# ---------------------------------------------------------------------------
+# Helper: detect if a MAC address is randomized (locally administered bit)
+# ---------------------------------------------------------------------------
+def _is_random_mac(mac_address: str) -> bool:
+    """Check if the MAC has the locally-administered bit set (bit 1 of first byte)."""
+    try:
+        first_byte = int(mac_address.split(":")[0], 16)
+        return bool(first_byte & 0x02)
+    except (ValueError, IndexError):
+        return False
+
 
 def register_sensor_routes(app):
     @app.route('/api/sensor/beacons', methods=['POST'])
@@ -77,7 +88,7 @@ def register_sensor_routes(app):
 
     @app.route('/api/sensor/probes', methods=['POST'])
     def upload_probes():
-        """批量上传 Probe Request 帧，upsert Device 和 DeviceWifi"""
+        """批量上传 Probe Request 帧，upsert Device，检测陌生人"""
         data = request.get_json()
         if not data or 'probes' not in data:
             return jsonify({'error': 'Missing probes field'}), 400
@@ -85,18 +96,32 @@ def register_sensor_routes(app):
         session = next(get_session())
         try:
             processed = 0
+            stranger_alerts = []
+
             for p in data['probes']:
                 mac_address = p.get('mac_address')
                 if not mac_address:
                     continue
+
+                is_random = _is_random_mac(mac_address)
+                is_new_device = False
 
                 device = session.query(Device).filter(
                     Device.mac_address == mac_address
                 ).first()
                 if device:
                     device.update_time = datetime.now()
+                    # Update random MAC flag if changed
+                    if is_random != device.is_random_mac:
+                        device.is_random_mac = is_random
                 else:
-                    device = Device(mac_address=mac_address)
+                    # --- NEW DEVICE DETECTED ---
+                    is_new_device = True
+                    device = Device(
+                        mac_address=mac_address,
+                        is_random_mac=is_random,
+                        is_known=False,
+                    )
                     session.add(device)
                     session.flush()
 
@@ -116,6 +141,23 @@ def register_sensor_routes(app):
                         assoc = DeviceWifi(device_id=device.id, wifi_id=wifi.id)
                         session.add(assoc)
 
+                # --- Stranger Detection ---
+                # A "stranger" is a device that:
+                # 1. Was just created (first time seen)
+                # 2. Is NOT marked as known
+                if is_new_device and not device.is_known:
+                    signal = p.get('signal_strength')
+                    alert = {
+                        'mac_address': mac_address,
+                        'ssid': ssid,
+                        'signal_strength': signal,
+                        'channel': p.get('channel'),
+                        'is_random_mac': is_random,
+                        'timestamp': datetime.now().isoformat(),
+                    }
+                    stranger_alerts.append(alert)
+                    logger.info(f"Stranger detected: {mac_address} (random={is_random}, signal={signal}dBm)")
+
                 try:
                     redis_client.publish('devices', json.dumps({
                         'mac_address': mac_address,
@@ -129,7 +171,18 @@ def register_sensor_routes(app):
                 processed += 1
 
             session.commit()
-            return jsonify({'processed': processed})
+
+            # Publish stranger alerts AFTER commit (data is persisted)
+            for alert in stranger_alerts:
+                try:
+                    redis_client.publish('stranger_alert', json.dumps(alert))
+                except Exception as e:
+                    logger.warning(f"Stranger alert publish failed: {e}")
+
+            return jsonify({
+                'processed': processed,
+                'stranger_alerts': len(stranger_alerts),
+            })
         except Exception as e:
             session.rollback()
             logger.error(f"Upload probes failed: {e}")

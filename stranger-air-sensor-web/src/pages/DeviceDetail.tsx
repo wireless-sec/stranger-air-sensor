@@ -1,14 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   Card, Descriptions, Tag, Space, Button, Spin, Empty, Row, Col,
-  Timeline, Divider,
+  Timeline, message,
 } from 'antd';
 import {
   ArrowLeftOutlined, WifiOutlined, ClockCircleOutlined,
   LoginOutlined, LogoutOutlined, LaptopOutlined,
   CheckCircleOutlined, StopOutlined, FieldTimeOutlined,
-  LinkOutlined,
+  SafetyCertificateOutlined, TeamOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import duration from 'dayjs/plugin/duration';
@@ -50,7 +50,7 @@ export default function DeviceDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
-  useEffect(() => {
+  const fetchDevice = useCallback(() => {
     if (!id) return;
     const deviceId = parseInt(id, 10);
     api.device(deviceId)
@@ -58,6 +58,10 @@ export default function DeviceDetailPage() {
       .catch(() => setError(true))
       .finally(() => setLoading(false));
   }, [id]);
+
+  useEffect(() => {
+    fetchDevice();
+  }, [fetchDevice]);
 
   if (loading) {
     return (
@@ -92,7 +96,7 @@ export default function DeviceDetailPage() {
         </div>
       ),
     },
-    ...(device.connected_wifis.length > 0 ? device.connected_wifis.map((wifi, i) => ({
+    ...(device.connected_wifis.length > 0 ? device.connected_wifis.map((wifi) => ({
       color: 'purple' as const,
       dot: <WifiOutlined style={{ fontSize: 14 }} />,
       children: (
@@ -159,6 +163,16 @@ export default function DeviceDetailPage() {
             <Tag icon={device.is_online ? <CheckCircleOutlined /> : <StopOutlined />} color={device.is_online ? 'success' : 'error'}>
               {device.is_online ? '在线' : '离线'}
             </Tag>
+            {device.is_known ? (
+              <Tag color="green"><SafetyCertificateOutlined style={{ marginRight: 4 }} />已知</Tag>
+            ) : (
+              <Tag color="orange"><TeamOutlined style={{ marginRight: 4 }} />陌生人</Tag>
+            )}
+            {device.is_random_mac ? (
+              <Tag color="purple">🎲 随机MAC</Tag>
+            ) : (
+              <Tag color="blue">📱 真实MAC</Tag>
+            )}
           </div>
           <span style={{ color: 'var(--cyber-text-dim)', fontSize: 12 }}>
             OUI: {device.oui_prefix || '未知'} | 设备 ID: {device.id}
@@ -237,6 +251,39 @@ export default function DeviceDetailPage() {
             <Tag icon={device.is_online ? <CheckCircleOutlined /> : <StopOutlined />} color={device.is_online ? 'success' : 'error'}>
               {device.is_online ? '在线活跃' : '已离线'}
             </Tag>
+          </Descriptions.Item>
+          <Descriptions.Item label="身份">
+            <Space size={8}>
+              {device.is_known ? (
+                <Tag color="green"><SafetyCertificateOutlined style={{ marginRight: 4 }} />已知设备</Tag>
+              ) : (
+                <>
+                  <Tag color="orange"><TeamOutlined style={{ marginRight: 4 }} />陌生人</Tag>
+                  <Button
+                    type="link"
+                    size="small"
+                    icon={<SafetyCertificateOutlined />}
+                    onClick={async () => {
+                      try {
+                        await api.markKnown(device.id);
+                        message.success('已标记为已知设备');
+                        fetchDevice();
+                      } catch { message.error('标记失败'); }
+                    }}
+                    style={{ color: '#52c41a', padding: 0, fontSize: 12 }}
+                  >
+                    标记为已知
+                  </Button>
+                </>
+              )}
+            </Space>
+          </Descriptions.Item>
+          <Descriptions.Item label="MAC 类型">
+            {device.is_random_mac ? (
+              <Tag color="purple">🎲 随机MAC（隐私保护）</Tag>
+            ) : (
+              <Tag color="blue">📱 真实MAC</Tag>
+            )}
           </Descriptions.Item>
           <Descriptions.Item label="关联 WiFi 数量">
             <Space size={4}>

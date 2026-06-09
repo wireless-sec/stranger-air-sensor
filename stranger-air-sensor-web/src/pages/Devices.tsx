@@ -1,8 +1,12 @@
-import { Table, Tag, Input, Segmented, Card, Row, Col, Statistic } from 'antd';
+import { Table, Tag, Input, Segmented, Card, Row, Col, Statistic, Button, Tooltip, message, Space } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { RightOutlined, LaptopOutlined, SearchOutlined, CheckCircleOutlined, StopOutlined, WifiOutlined, ClockCircleOutlined } from '@ant-design/icons';
+import {
+  RightOutlined, LaptopOutlined, SearchOutlined, CheckCircleOutlined,
+  WifiOutlined, TeamOutlined,
+  SafetyCertificateOutlined,
+} from '@ant-design/icons';
 import { api } from '../api/client';
 import type { Device } from '../types';
 import dayjs from 'dayjs';
@@ -25,36 +29,66 @@ function formatDuration(seconds: number): string {
   return `${h}时`;
 }
 
-type FilterMode = 'all' | 'online' | 'offline';
+type FilterMode = 'all' | 'online' | 'offline' | 'strangers' | 'known';
 
 export default function DevicesPage() {
   const [devices, setDevices] = useState<Device[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<FilterMode>('all');
+  const [markingAll, setMarkingAll] = useState(false);
   const navigate = useNavigate();
 
-  useEffect(() => {
+  const fetchDevices = useCallback(() => {
     api.devices(500).then(setDevices).catch(() => {}).finally(() => setLoading(false));
-    const timer = setInterval(() => api.devices(500).then(setDevices).catch(() => {}), 15000);
-    return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    fetchDevices();
+    const timer = setInterval(fetchDevices, 15000);
+    return () => clearInterval(timer);
+  }, [fetchDevices]);
 
   const onlineDevices = useMemo(() => devices.filter(d => d.is_online), [devices]);
   const offlineDevices = useMemo(() => devices.filter(d => !d.is_online), [devices]);
+  const knownDevices = useMemo(() => devices.filter(d => d.is_known), [devices]);
+  const strangerDevices = useMemo(() => devices.filter(d => !d.is_known), [devices]);
 
   const filtered = useMemo(() => {
     let list = devices;
     if (filter === 'online') list = onlineDevices;
     if (filter === 'offline') list = offlineDevices;
+    if (filter === 'strangers') list = strangerDevices;
+    if (filter === 'known') list = knownDevices;
     if (search.trim()) {
       const q = search.trim().toLowerCase();
       list = list.filter(d => d.mac_address.toLowerCase().includes(q) || (d.oui_prefix && d.oui_prefix.toLowerCase().includes(q)));
     }
     return list;
-  }, [devices, filter, search, onlineDevices, offlineDevices]);
+  }, [devices, filter, search, onlineDevices, offlineDevices, knownDevices, strangerDevices]);
 
-  const totalWifiCount = useMemo(() => devices.reduce((sum, d) => sum + d.wifi_count, 0), [devices]);
+  const handleMarkKnown = useCallback(async (id: number) => {
+    try {
+      await api.markKnown(id);
+      message.success('已标记为已知设备');
+      fetchDevices();
+    } catch {
+      message.error('标记失败');
+    }
+  }, [fetchDevices]);
+
+  const handleMarkAllKnown = useCallback(async () => {
+    setMarkingAll(true);
+    try {
+      const result = await api.markAllKnown();
+      message.success(`已将 ${result.updated} 台设备标记为已知`);
+      fetchDevices();
+    } catch {
+      message.error('标记失败');
+    } finally {
+      setMarkingAll(false);
+    }
+  }, [fetchDevices]);
 
   const columns: ColumnsType<Device> = [
     {
@@ -66,6 +100,35 @@ export default function DevicesPage() {
         <Tag style={{ fontFamily: 'var(--cyber-mono)', fontSize: 12, background: 'rgba(22,119,255,0.06)', borderColor: 'rgba(22,119,255,0.2)', color: '#1677ff' }}>
           {mac}
         </Tag>
+      ),
+    },
+    {
+      title: '身份',
+      key: 'identity',
+      width: 90,
+      render: (_, record) => (
+        <Space size={4}>
+          {record.is_known ? (
+            <Tag color="green" style={{ fontSize: 11 }}>
+              <SafetyCertificateOutlined style={{ marginRight: 2 }} />
+              已知
+            </Tag>
+          ) : (
+            <Tag color="orange" style={{ fontSize: 11 }}>
+              <TeamOutlined style={{ marginRight: 2 }} />
+              陌生人
+            </Tag>
+          )}
+          {record.is_random_mac ? (
+            <Tooltip title="随机MAC地址（隐私保护）">
+              <Tag color="purple" style={{ fontSize: 10 }}>🎲</Tag>
+            </Tooltip>
+          ) : (
+            <Tooltip title="真实MAC地址">
+              <Tag color="blue" style={{ fontSize: 10 }}>📱</Tag>
+            </Tooltip>
+          )}
+        </Space>
       ),
     },
     {
@@ -147,9 +210,22 @@ export default function DevicesPage() {
     {
       title: '',
       key: 'action',
-      width: 48,
-      render: () => (
-        <RightOutlined style={{ color: 'var(--cyber-text-dim)', fontSize: 11 }} />
+      width: 100,
+      render: (_, record) => (
+        <Space size={4}>
+          {!record.is_known && (
+            <Tooltip title="标记为已知">
+              <Button
+                type="link"
+                size="small"
+                icon={<SafetyCertificateOutlined />}
+                onClick={(e) => { e.stopPropagation(); handleMarkKnown(record.id); }}
+                style={{ fontSize: 12, color: '#52c41a' }}
+              />
+            </Tooltip>
+          )}
+          <RightOutlined style={{ color: 'var(--cyber-text-dim)', fontSize: 11 }} />
+        </Space>
       ),
     },
   ];
@@ -158,7 +234,7 @@ export default function DevicesPage() {
     <div style={{ padding: '24px 28px' }}>
       <div style={{ marginBottom: 20, display: 'flex', alignItems: 'center', gap: 12 }}>
         <LaptopOutlined style={{ color: 'var(--cyber-primary)', fontSize: 22 }} />
-        <div>
+        <div style={{ flex: 1 }}>
           <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, color: 'var(--cyber-text)' }}>
             设备列表
           </h2>
@@ -166,6 +242,14 @@ export default function DevicesPage() {
             系统中发现的所有无线设备
           </span>
         </div>
+        <Button
+          icon={<SafetyCertificateOutlined />}
+          onClick={handleMarkAllKnown}
+          loading={markingAll}
+          style={{ borderColor: '#52c41a', color: '#52c41a' }}
+        >
+          全部标记为已知
+        </Button>
       </div>
 
       <Row gutter={16} style={{ marginBottom: 16 }}>
@@ -192,20 +276,20 @@ export default function DevicesPage() {
         <Col span={6}>
           <Card size="small" style={{ textAlign: 'center' }}>
             <Statistic
-              title="离线"
-              value={offlineDevices.length}
-              prefix={<StopOutlined />}
-              valueStyle={{ color: '#ff4d4f', fontSize: 22, fontFamily: 'var(--cyber-mono)' }}
+              title="已知设备"
+              value={knownDevices.length}
+              prefix={<SafetyCertificateOutlined />}
+              valueStyle={{ color: '#1677ff', fontSize: 22, fontFamily: 'var(--cyber-mono)' }}
             />
           </Card>
         </Col>
         <Col span={6}>
           <Card size="small" style={{ textAlign: 'center' }}>
             <Statistic
-              title="WiFi关联总数"
-              value={totalWifiCount}
-              prefix={<WifiOutlined />}
-              valueStyle={{ color: '#722ed1', fontSize: 22, fontFamily: 'var(--cyber-mono)' }}
+              title="陌生人"
+              value={strangerDevices.length}
+              prefix={<TeamOutlined />}
+              valueStyle={{ color: strangerDevices.length > 0 ? '#fa8c16' : '#52c41a', fontSize: 22, fontFamily: 'var(--cyber-mono)' }}
             />
           </Card>
         </Col>
@@ -226,7 +310,8 @@ export default function DevicesPage() {
           options={[
             { label: '全部', value: 'all' },
             { label: `在线 (${onlineDevices.length})`, value: 'online' },
-            { label: `离线 (${offlineDevices.length})`, value: 'offline' },
+            { label: `已知 (${knownDevices.length})`, value: 'known' },
+            { label: `陌生人 (${strangerDevices.length})`, value: 'strangers' },
           ]}
         />
       </div>

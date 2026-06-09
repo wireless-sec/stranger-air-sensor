@@ -201,6 +201,15 @@ def parse_beacon(packet) -> Optional[Dict]:
         return None
 
 
+def _is_random_mac(mac_address: str) -> bool:
+    """Check if the MAC has the locally-administered bit set (bit 1 of first byte)."""
+    try:
+        first_byte = int(mac_address.split(":")[0], 16)
+        return bool(first_byte & 0x02)
+    except (ValueError, IndexError):
+        return False
+
+
 def parse_probe(packet) -> Optional[Dict]:
     """Parse a Probe Request frame into a dict for upload."""
     try:
@@ -214,6 +223,7 @@ def parse_probe(packet) -> Optional[Dict]:
             "ssid": ssid,
             "signal_strength": meta["signal_strength"],
             "channel": meta["channel"],
+            "is_random_mac": _is_random_mac(mac_address),
         }
     except Exception as e:
         logger.debug(f"Failed to parse probe: {e}")

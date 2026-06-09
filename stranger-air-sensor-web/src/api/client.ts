@@ -8,13 +8,29 @@ async function fetchJSON<T>(path: string): Promise<T> {
   return res.json();
 }
 
+async function postJSON<T>(path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`${BASE_URL}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) throw new Error(`API error: ${res.status}`);
+  return res.json();
+}
+
 export const api = {
   stats: () => fetchJSON<Stats>('/api/stats'),
   devices: (limit = 50) => fetchJSON<Device[]>(`/api/devices?limit=${limit}`),
   device: (id: number) => fetchJSON<DeviceDetail>(`/api/devices/${id}`),
+  strangers: (limit = 50) => fetchJSON<Device[]>(`/api/devices/strangers?limit=${limit}`),
   wifis: (limit = 50) => fetchJSON<Wifi[]>(`/api/wifis?limit=${limit}`),
   beacons: (limit = 100) => fetchJSON<BeaconPackage[]>(`/api/beacons?limit=${limit}`),
   associations: (limit = 50) => fetchJSON<Association[]>(`/api/associations?limit=${limit}`),
   timeline: (limit = 100): Promise<TimelineEvent[]> =>
     fetchJSON<TimelineEvent[]>(`/api/timeline?limit=${limit}`),
+
+  // Stranger management
+  markKnown: (id: number) => postJSON<{ id: number; mac_address: string; is_known: boolean }>(`/api/devices/${id}/mark-known`),
+  markKnownBatch: (ids: number[]) => postJSON<{ updated: number }>('/api/devices/mark-known-batch', { device_ids: ids }),
+  markAllKnown: () => postJSON<{ updated: number }>('/api/devices/mark-all-known'),
 };
