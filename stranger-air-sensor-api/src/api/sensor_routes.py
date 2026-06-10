@@ -12,7 +12,8 @@ from sqlalchemy import desc
 
 from src.config import REDIS_URL
 from src.db.device_database import get_session
-from src.models import Device, Wifi, BeaconPackage, DeviceWifi
+from src.models import Device, Wifi, BeaconPackage, DeviceWifi, DeviceCluster
+from src.services.cluster_service import process_random_mac_device
 
 logger = logging.getLogger(__name__)
 redis_client = redis.from_url(REDIS_URL)
@@ -141,22 +142,60 @@ def register_sensor_routes(app):
                         assoc = DeviceWifi(device_id=device.id, wifi_id=wifi.id)
                         session.add(assoc)
 
-                # --- Stranger Detection ---
-                # A "stranger" is a device that:
-                # 1. Was just created (first time seen)
-                # 2. Is NOT marked as known
+                # --- Stranger Detection + Clustering ---
                 if is_new_device and not device.is_known:
                     signal = p.get('signal_strength')
+                    is_random = device.is_random_mac
+
+                    # For random MAC devices: try clustering
+                    cluster_id = None
+                    cluster_label = None
+                    if is_random:
+                        cluster_id = process_random_mac_device(
+                            mac_address, ssid, signal, device
+                        )
+                        if cluster_id:
+                            session.flush()
+                            cluster = session.query(DeviceCluster).get(cluster_id)
+                            if cluster:
+                                cluster_label = cluster.label
+
                     alert = {
                         'mac_address': mac_address,
                         'ssid': ssid,
                         'signal_strength': signal,
                         'channel': p.get('channel'),
                         'is_random_mac': is_random,
+                        'cluster_id': cluster_id,
+                        'cluster_label': cluster_label,
                         'timestamp': datetime.now().isoformat(),
                     }
+
+                    # Smart alert: different priorities for random vs real MAC
+                    if is_random:
+                        if cluster_id:
+                            logger.info(
+                                f"Random MAC clustered: {mac_address} -> {cluster_label} "
+                                f"(signal={signal}dBm)"
+                            )
+                            alert['alert_level'] = 'low'
+                            alert['message'] = f'🎲 随机MAC设备（已关联到 {cluster_label}）'
+                        else:
+                            logger.info(
+                                f"New random MAC (unclustered): {mac_address} "
+                                f"(signal={signal}dBm)"
+                            )
+                            alert['alert_level'] = 'medium'
+                            alert['message'] = f'🎲 新随机MAC设备 — 可能是手机'
+                    else:
+                        logger.info(
+                            f"Stranger with REAL MAC: {mac_address} "
+                            f"(signal={signal}dBm) — HIGH PRIORITY"
+                        )
+                        alert['alert_level'] = 'high'
+                        alert['message'] = f'🚨 真实MAC陌生人设备'
+
                     stranger_alerts.append(alert)
-                    logger.info(f"Stranger detected: {mac_address} (random={is_random}, signal={signal}dBm)")
 
                 try:
                     redis_client.publish('devices', json.dumps({
