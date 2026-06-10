@@ -6,6 +6,7 @@ import {
   LinkOutlined,
   TeamOutlined,
   SafetyCertificateOutlined,
+  ApiOutlined,
 } from '@ant-design/icons';
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
@@ -18,6 +19,7 @@ const cards = [
   { key: 'wifi_count' as const, label: 'WiFi AP', icon: WifiOutlined, color: '#722ed1' },
   { key: 'beacon_count' as const, label: '信标包', icon: ThunderboltOutlined, color: '#eb2f96' },
   { key: 'association_count' as const, label: '关联数', icon: LinkOutlined, color: '#52c41a' },
+  { key: 'ble_device_count' as const, label: 'BLE 设备', icon: ApiOutlined, color: '#1890ff' },
 ];
 
 export default function StatsCards() {

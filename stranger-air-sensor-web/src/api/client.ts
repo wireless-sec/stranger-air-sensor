@@ -1,4 +1,4 @@
-import type { Device, Wifi, BeaconPackage, Association, Stats, TimelineEvent, DeviceDetail } from '../types';
+import type { Device, Wifi, BeaconPackage, Association, Stats, TimelineEvent, DeviceDetail, BLEDevice } from '../types';
 
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:48297';
 
@@ -33,4 +33,12 @@ export const api = {
   markKnown: (id: number) => postJSON<{ id: number; mac_address: string; is_known: boolean }>(`/api/devices/${id}/mark-known`),
   markKnownBatch: (ids: number[]) => postJSON<{ updated: number }>('/api/devices/mark-known-batch', { device_ids: ids }),
   markAllKnown: () => postJSON<{ updated: number }>('/api/devices/mark-all-known'),
+
+  // BLE Devices
+  bleDevices: (limit = 50, filter = 'all') =>
+    fetchJSON<BLEDevice[]>(`/api/ble/devices?limit=${limit}&filter=${filter}`),
+  markBLEKnown: (id: number) =>
+    postJSON<{ id: number; mac_address: string; is_known: boolean }>(`/api/ble/devices/${id}/mark-known`),
+  markAllBLEKnown: () =>
+    postJSON<{ updated: number }>('/api/ble/devices/mark-all-known'),
 };

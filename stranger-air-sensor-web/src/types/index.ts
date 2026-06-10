@@ -45,6 +45,8 @@ export interface Stats {
   wifi_count: number;
   beacon_count: number;
   association_count: number;
+  ble_device_count: number;
+  ble_stranger_count: number;
 }
 
 export interface TimelineEvent {
@@ -79,4 +81,20 @@ export interface DeviceWifiConnection {
   wifi_id: number;
   connected_at: string | null;
   last_active: string | null;
+}
+
+export interface BLEDevice {
+  id: number;
+  mac_address: string;
+  name: string | null;
+  device_type: string | null;
+  is_known: boolean;
+  is_random_mac: boolean;
+  last_signal_strength: number | null;
+  is_online: boolean;
+  duration_seconds: number;
+  first_seen: string | null;
+  last_seen: string | null;
+  create_time: string | null;
+  update_time: string | null;
 }

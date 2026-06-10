@@ -1,10 +1,11 @@
 import { ConfigProvider, theme, Layout, Menu } from 'antd';
-import { DashboardOutlined, RadarChartOutlined, FieldTimeOutlined, LaptopOutlined } from '@ant-design/icons';
+import { DashboardOutlined, RadarChartOutlined, FieldTimeOutlined, LaptopOutlined, ApiOutlined } from '@ant-design/icons';
 import { BrowserRouter, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import Dashboard from './pages/Dashboard';
 import Timeline from './pages/Timeline';
 import Devices from './pages/Devices';
 import DeviceDetail from './pages/DeviceDetail';
+import BLEDevices from './pages/BLEDevices';
 import './styles/theme.css';
 
 const { Sider, Content } = Layout;
@@ -12,7 +13,9 @@ const { Sider, Content } = Layout;
 function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
-  const selectedKey = location.pathname.startsWith('/devices') ? '/devices' : location.pathname;
+  const selectedKey = location.pathname.startsWith('/devices') ? '/devices' :
+                      location.pathname.startsWith('/ble') ? '/ble' :
+                      location.pathname;
 
   return (
     <Layout style={{ minHeight: '100vh' }}>
@@ -33,7 +36,8 @@ function AppLayout() {
           selectedKeys={[selectedKey]}
           items={[
             { key: '/', icon: <DashboardOutlined />, label: '仪表盘' },
-            { key: '/devices', icon: <LaptopOutlined />, label: '设备列表' },
+            { key: '/devices', icon: <LaptopOutlined />, label: 'WiFi 设备' },
+            { key: '/ble', icon: <ApiOutlined />, label: 'BLE 设备' },
             { key: '/timeline', icon: <FieldTimeOutlined />, label: '时间线' },
           ]}
           onClick={({ key }) => navigate(key)}
@@ -46,6 +50,7 @@ function AppLayout() {
             <Route path="/" element={<Dashboard />} />
             <Route path="/devices" element={<Devices />} />
             <Route path="/devices/:id" element={<DeviceDetail />} />
+            <Route path="/ble" element={<BLEDevices />} />
             <Route path="/timeline" element={<Timeline />} />
           </Routes>
         </Content>
