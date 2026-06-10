@@ -8,7 +8,7 @@ from sqlalchemy import desc, func
 
 from src.config import REDIS_URL
 from src.db.device_database import get_session
-from src.models import Device, Wifi, BeaconPackage, DeviceWifi, BLEDevice
+from src.models import Device, Wifi, BeaconPackage, DeviceWifi, BLEDevice, DeviceCluster
 
 logger = logging.getLogger(__name__)
 redis_client = redis.from_url(REDIS_URL)
@@ -338,5 +338,143 @@ def register_routes(app):
                 'ble_device_count': session.query(func.count(BLEDevice.id)).scalar(),
                 'ble_stranger_count': session.query(func.count(BLEDevice.id)).filter(BLEDevice.is_known == False).scalar(),
             })
+        finally:
+            session.close()
+
+    # ------------------------------------------------------------------
+    # Clusters
+    # ------------------------------------------------------------------
+    @app.route('/api/clusters', methods=['GET'])
+    def list_clusters():
+        """List all device clusters with member count."""
+        session = next(get_session())
+        try:
+            clusters = session.query(DeviceCluster).order_by(desc(DeviceCluster.update_time)).all()
+            result = []
+            for c in clusters:
+                member_count = session.query(func.count(Device.id)).filter(
+                    Device.cluster_id == c.id
+                ).scalar()
+                result.append({
+                    'id': c.id,
+                    'label': c.label,
+                    'ssid_fingerprint': c.ssid_fingerprint,
+                    'signal_min': c.signal_min,
+                    'signal_max': c.signal_max,
+                    'is_confirmed': c.is_confirmed,
+                    'member_count': member_count,
+                    'create_time': c.create_time.isoformat() if c.create_time else None,
+                    'update_time': c.update_time.isoformat() if c.update_time else None,
+                })
+            return jsonify(result)
+        finally:
+            session.close()
+
+    @app.route('/api/clusters/<int:cluster_id>', methods=['GET'])
+    def get_cluster(cluster_id):
+        """Get cluster details with all member devices."""
+        session = next(get_session())
+        try:
+            cluster = session.query(DeviceCluster).get(cluster_id)
+            if not cluster:
+                return jsonify({'error': 'Cluster not found'}), 404
+
+            members = session.query(Device).filter(
+                Device.cluster_id == cluster_id
+            ).order_by(desc(Device.update_time)).all()
+
+            member_list = []
+            for d in members:
+                first_seen = d.create_time
+                last_seen = d.update_time
+                duration = int((last_seen - first_seen).total_seconds()) if first_seen and last_seen else 0
+                member_list.append({
+                    'id': d.id,
+                    'mac_address': d.mac_address,
+                    'is_known': d.is_known,
+                    'is_random_mac': d.is_random_mac,
+                    'duration_seconds': duration,
+                    'first_seen': first_seen.isoformat() if first_seen else None,
+                    'last_seen': last_seen.isoformat() if last_seen else None,
+                })
+
+            return jsonify({
+                'id': cluster.id,
+                'label': cluster.label,
+                'ssid_fingerprint': cluster.ssid_fingerprint,
+                'signal_min': cluster.signal_min,
+                'signal_max': cluster.signal_max,
+                'is_confirmed': cluster.is_confirmed,
+                'members': member_list,
+                'member_count': len(member_list),
+                'create_time': cluster.create_time.isoformat() if cluster.create_time else None,
+                'update_time': cluster.update_time.isoformat() if cluster.update_time else None,
+            })
+        finally:
+            session.close()
+
+    @app.route('/api/clusters/<int:cluster_id>/rename', methods=['POST'])
+    def rename_cluster(cluster_id):
+        """Rename a cluster."""
+        data = request.get_json()
+        if not data or 'label' not in data:
+            return jsonify({'error': 'Missing label'}), 400
+        session = next(get_session())
+        try:
+            cluster = session.query(DeviceCluster).get(cluster_id)
+            if not cluster:
+                return jsonify({'error': 'Cluster not found'}), 404
+            cluster.label = data['label']
+            session.commit()
+            return jsonify({'id': cluster.id, 'label': cluster.label})
+        except Exception as e:
+            session.rollback()
+            return jsonify({'error': str(e)}), 500
+        finally:
+            session.close()
+
+    @app.route('/api/clusters/<int:cluster_id>/confirm', methods=['POST'])
+    def confirm_cluster(cluster_id):
+        """Mark cluster as confirmed (user verified this is one device)."""
+        session = next(get_session())
+        try:
+            cluster = session.query(DeviceCluster).get(cluster_id)
+            if not cluster:
+                return jsonify({'error': 'Cluster not found'}), 404
+            cluster.is_confirmed = True
+            session.commit()
+            return jsonify({'id': cluster.id, 'is_confirmed': True})
+        except Exception as e:
+            session.rollback()
+            return jsonify({'error': str(e)}), 500
+        finally:
+            session.close()
+
+    @app.route('/api/clusters/<int:cluster_id>/merge', methods=['POST'])
+    def merge_cluster(cluster_id):
+        """Merge another cluster into this one (move all devices)."""
+        data = request.get_json()
+        if not data or 'source_cluster_id' not in data:
+            return jsonify({'error': 'Missing source_cluster_id'}), 400
+        source_id = data['source_cluster_id']
+        session = next(get_session())
+        try:
+            target = session.query(DeviceCluster).get(cluster_id)
+            source = session.query(DeviceCluster).get(source_id)
+            if not target or not source:
+                return jsonify({'error': 'Cluster not found'}), 404
+
+            session.query(Device).filter(Device.cluster_id == source_id).update(
+                {Device.cluster_id: cluster_id}
+            )
+            target_ssids = set(target.ssid_fingerprint.split(",")) if target.ssid_fingerprint else set()
+            source_ssids = set(source.ssid_fingerprint.split(",")) if source.ssid_fingerprint else set()
+            target.ssid_fingerprint = ",".join(sorted(target_ssids | source_ssids))
+            session.delete(source)
+            session.commit()
+            return jsonify({'merged': True, 'target_id': cluster_id})
+        except Exception as e:
+            session.rollback()
+            return jsonify({'error': str(e)}), 500
         finally:
             session.close()
