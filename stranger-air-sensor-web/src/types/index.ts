@@ -43,6 +43,8 @@ export interface Stats {
   known_count: number;
   stranger_count: number;
   random_mac_count: number;
+  clustered_count: number;
+  cluster_count: number;
   wifi_count: number;
   beacon_count: number;
   association_count: number;

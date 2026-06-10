@@ -332,6 +332,10 @@ def register_routes(app):
                 'known_count': session.query(func.count(Device.id)).filter(Device.is_known == True).scalar(),
                 'stranger_count': session.query(func.count(Device.id)).filter(Device.is_known == False).scalar(),
                 'random_mac_count': session.query(func.count(Device.id)).filter(Device.is_random_mac == True).scalar(),
+                'clustered_count': session.query(func.count(Device.id)).filter(
+                    Device.is_random_mac == True, Device.cluster_id != None
+                ).scalar(),
+                'cluster_count': session.query(func.count(DeviceCluster.id)).scalar(),
                 'wifi_count': session.query(func.count(Wifi.id)).scalar(),
                 'beacon_count': session.query(func.count(BeaconPackage.id)).scalar(),
                 'association_count': session.query(func.count(DeviceWifi.id)).scalar(),

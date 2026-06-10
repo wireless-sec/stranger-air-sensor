@@ -2,7 +2,6 @@ import { Card, Col, Row, Statistic } from 'antd';
 import {
   DesktopOutlined,
   WifiOutlined,
-  ThunderboltOutlined,
   LinkOutlined,
   TeamOutlined,
   SafetyCertificateOutlined,
@@ -16,9 +15,8 @@ const cards = [
   { key: 'device_count' as const, label: '检测设备', icon: DesktopOutlined, color: '#1677ff' },
   { key: 'known_count' as const, label: '已知设备', icon: SafetyCertificateOutlined, color: '#52c41a' },
   { key: 'stranger_count' as const, label: '陌生人', icon: TeamOutlined, color: '#fa8c16' },
+  { key: 'cluster_count' as const, label: '聚类', icon: LinkOutlined, color: '#13c2c2' },
   { key: 'wifi_count' as const, label: 'WiFi AP', icon: WifiOutlined, color: '#722ed1' },
-  { key: 'beacon_count' as const, label: '信标包', icon: ThunderboltOutlined, color: '#eb2f96' },
-  { key: 'association_count' as const, label: '关联数', icon: LinkOutlined, color: '#52c41a' },
   { key: 'ble_device_count' as const, label: 'BLE 设备', icon: ApiOutlined, color: '#1890ff' },
 ];
 
