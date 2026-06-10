@@ -8,7 +8,7 @@ from sqlalchemy import desc, func
 
 from src.config import REDIS_URL
 from src.db.device_database import get_session
-from src.models import Device, Wifi, BeaconPackage, DeviceWifi
+from src.models import Device, Wifi, BeaconPackage, DeviceWifi, BLEDevice
 
 logger = logging.getLogger(__name__)
 redis_client = redis.from_url(REDIS_URL)
@@ -335,6 +335,8 @@ def register_routes(app):
                 'wifi_count': session.query(func.count(Wifi.id)).scalar(),
                 'beacon_count': session.query(func.count(BeaconPackage.id)).scalar(),
                 'association_count': session.query(func.count(DeviceWifi.id)).scalar(),
+                'ble_device_count': session.query(func.count(BLEDevice.id)).scalar(),
+                'ble_stranger_count': session.query(func.count(BLEDevice.id)).filter(BLEDevice.is_known == False).scalar(),
             })
         finally:
             session.close()
