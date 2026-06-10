@@ -4,6 +4,7 @@ export interface Device {
   oui_prefix: string | null;
   is_known: boolean;
   is_random_mac: boolean;
+  cluster_id: number | null;
   is_online: boolean;
   wifi_count: number;
   duration_seconds: number;
@@ -66,6 +67,7 @@ export interface DeviceDetail {
   oui_prefix: string | null;
   is_known: boolean;
   is_random_mac: boolean;
+  cluster_id: number | null;
   first_seen: string | null;
   last_seen: string | null;
   duration_seconds: number;
@@ -97,4 +99,20 @@ export interface BLEDevice {
   last_seen: string | null;
   create_time: string | null;
   update_time: string | null;
+}
+
+export interface DeviceCluster {
+  id: number;
+  label: string;
+  ssid_fingerprint: string;
+  signal_min: number | null;
+  signal_max: number | null;
+  is_confirmed: boolean;
+  member_count: number;
+  create_time: string | null;
+  update_time: string | null;
+}
+
+export interface DeviceClusterDetail extends DeviceCluster {
+  members: Device[];
 }

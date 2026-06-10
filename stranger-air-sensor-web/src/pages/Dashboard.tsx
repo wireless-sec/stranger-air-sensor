@@ -27,16 +27,34 @@ export default function Dashboard() {
         // Expire after 5 minutes so re-detection can alert again
         setTimeout(() => notifiedMacs.current.delete(mac), 5 * 60 * 1000);
 
-        const isRandom = alert.is_random_mac ? '🎲 随机MAC' : '📱 真实MAC';
-        const signal = alert.signal_strength ? `${alert.signal_strength}dBm` : '未知';
-        const ssid = alert.ssid ? ` → ${alert.ssid}` : '';
+        const level: string = alert.alert_level || 'medium';
+        const messageText: string = alert.message || `新设备 ${mac}`;
 
-        notification.warning({
-          message: '🚨 检测到新设备',
-          description: `${mac} ${isRandom} 信号: ${signal}${ssid}`,
-          duration: 8,
-          placement: 'topRight',
-        });
+        if (level === 'high') {
+          // Real MAC stranger — urgent alert
+          notification.error({
+            message: '🚨 真实MAC陌生人',
+            description: messageText,
+            duration: 10,
+            placement: 'topRight',
+          });
+        } else if (level === 'low') {
+          // Clustered random MAC — info only
+          notification.info({
+            message: '🎲 随机MAC（已关联）',
+            description: messageText,
+            duration: 4,
+            placement: 'topRight',
+          });
+        } else {
+          // Unclustered random MAC — warning
+          notification.warning({
+            message: '🔍 新随机MAC设备',
+            description: messageText,
+            duration: 6,
+            placement: 'topRight',
+          });
+        }
       } catch {
         // ignore parse errors
       }

@@ -29,7 +29,7 @@ function formatDuration(seconds: number): string {
   return `${h}时`;
 }
 
-type FilterMode = 'all' | 'online' | 'offline' | 'strangers' | 'known';
+type FilterMode = 'all' | 'online' | 'offline' | 'strangers' | 'known' | 'random_mac';
 
 export default function DevicesPage() {
   const [devices, setDevices] = useState<Device[]>([]);
@@ -53,6 +53,7 @@ export default function DevicesPage() {
   const offlineDevices = useMemo(() => devices.filter(d => !d.is_online), [devices]);
   const knownDevices = useMemo(() => devices.filter(d => d.is_known), [devices]);
   const strangerDevices = useMemo(() => devices.filter(d => !d.is_known), [devices]);
+  const randomMacDevices = useMemo(() => devices.filter(d => d.is_random_mac), [devices]);
 
   const filtered = useMemo(() => {
     let list = devices;
@@ -60,12 +61,13 @@ export default function DevicesPage() {
     if (filter === 'offline') list = offlineDevices;
     if (filter === 'strangers') list = strangerDevices;
     if (filter === 'known') list = knownDevices;
+    if (filter === 'random_mac') list = randomMacDevices;
     if (search.trim()) {
       const q = search.trim().toLowerCase();
       list = list.filter(d => d.mac_address.toLowerCase().includes(q) || (d.oui_prefix && d.oui_prefix.toLowerCase().includes(q)));
     }
     return list;
-  }, [devices, filter, search, onlineDevices, offlineDevices, knownDevices, strangerDevices]);
+  }, [devices, filter, search, onlineDevices, offlineDevices, knownDevices, strangerDevices, randomMacDevices]);
 
   const handleMarkKnown = useCallback(async (id: number) => {
     try {
@@ -130,6 +132,22 @@ export default function DevicesPage() {
           )}
         </Space>
       ),
+    },
+    {
+      title: '聚类',
+      key: 'cluster',
+      width: 100,
+      render: (_, record) => {
+        if (!record.is_random_mac) return <span style={{ color: 'var(--cyber-text-dim)', fontSize: 12 }}>-</span>;
+        if (record.cluster_id) {
+          return (
+            <Tag color="geekblue" style={{ fontSize: 11 }}>
+              🔗 #{record.cluster_id}
+            </Tag>
+          );
+        }
+        return <Tag color="default" style={{ fontSize: 11 }}>未聚类</Tag>;
+      },
     },
     {
       title: 'OUI',
@@ -312,6 +330,7 @@ export default function DevicesPage() {
             { label: `在线 (${onlineDevices.length})`, value: 'online' },
             { label: `已知 (${knownDevices.length})`, value: 'known' },
             { label: `陌生人 (${strangerDevices.length})`, value: 'strangers' },
+            { label: `随机MAC (${randomMacDevices.length})`, value: 'random_mac' },
           ]}
         />
       </div>

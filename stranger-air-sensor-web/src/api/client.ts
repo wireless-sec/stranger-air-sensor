@@ -1,4 +1,4 @@
-import type { Device, Wifi, BeaconPackage, Association, Stats, TimelineEvent, DeviceDetail, BLEDevice } from '../types';
+import type { Device, Wifi, BeaconPackage, Association, Stats, TimelineEvent, DeviceDetail, BLEDevice, DeviceCluster, DeviceClusterDetail } from '../types';
 
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:48297';
 
@@ -41,4 +41,14 @@ export const api = {
     postJSON<{ id: number; mac_address: string; is_known: boolean }>(`/api/ble/devices/${id}/mark-known`),
   markAllBLEKnown: () =>
     postJSON<{ updated: number }>('/api/ble/devices/mark-all-known'),
+
+  // Clusters
+  clusters: () => fetchJSON<DeviceCluster[]>('/api/clusters'),
+  cluster: (id: number) => fetchJSON<DeviceClusterDetail>(`/api/clusters/${id}`),
+  renameCluster: (id: number, label: string) =>
+    postJSON<{ id: number; label: string }>(`/api/clusters/${id}/rename`, { label }),
+  confirmCluster: (id: number) =>
+    postJSON<{ id: number; is_confirmed: boolean }>(`/api/clusters/${id}/confirm`),
+  mergeCluster: (targetId: number, sourceId: number) =>
+    postJSON<{ merged: boolean; target_id: number }>(`/api/clusters/${targetId}/merge`, { source_cluster_id: sourceId }),
 };
