@@ -1,4 +1,4 @@
-import type { Device, Wifi, BeaconPackage, Association, Stats, TimelineEvent, DeviceDetail, BLEDevice, DeviceCluster, DeviceClusterDetail, RadarDevice, CellTower } from '../types';
+import type { Device, Wifi, BeaconPackage, Association, Stats, TimelineEvent, DeviceDetail, BLEDevice, DeviceCluster, DeviceClusterDetail, RadarDevice, CellTower, Sensor } from '../types';
 
 const BASE_URL = import.meta.env.VITE_API_URL || '';
 
@@ -62,4 +62,11 @@ export const api = {
     postJSON<{ id: number; is_known: boolean }>(`/api/cellular/towers/${id}/mark-known`),
   markAllTowersKnown: () =>
     postJSON<{ updated: number }>('/api/cellular/towers/mark-all-known'),
+
+  // Sensors
+  sensors: () => fetchJSON<Sensor[]>('/api/sensors'),
+  registerSensor: (data: { sensor_id: string; name?: string; pos_x?: number; pos_y?: number }) =>
+    postJSON<Sensor>('/api/sensors', data),
+  deleteSensor: (id: number) =>
+    postJSON<{ deleted: boolean }>(`/api/sensors/${id}`),
 };

@@ -131,6 +131,10 @@ export interface RadarDevice {
   signal_strength: number | null;
   is_online: boolean;
   last_seen: string | null;
+  pos_x: number | null;
+  pos_y: number | null;
+  position_quality: 'triangulated' | 'bilateral' | null;
+  sensor_count: number;
 }
 
 export interface CellTower {
@@ -147,6 +151,17 @@ export interface CellTower {
   network_type: string | null;
   is_known: boolean;
   source: string | null;
+  create_time: string | null;
+  update_time: string | null;
+}
+
+export interface Sensor {
+  id: number;
+  sensor_id: string;
+  name: string | null;
+  pos_x: number | null;
+  pos_y: number | null;
+  is_active: boolean;
   create_time: string | null;
   update_time: string | null;
 }

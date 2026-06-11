@@ -8,9 +8,12 @@ from src.models.cell_tower import CellTower
 from src.models.device import Device
 from src.models.device_cluster import DeviceCluster
 from src.models.device_wifi import DeviceWifi
+from src.models.sensor import Sensor
+from src.models.signal_reading import SignalReading
 from src.models.wifi import Wifi
 
 __all__ = [
     "Base", "TimestampMixin", "BeaconPackage", "BLEDevice",
-    "CellTower", "Device", "DeviceCluster", "DeviceWifi", "Wifi",
+    "CellTower", "Device", "DeviceCluster", "DeviceWifi",
+    "Sensor", "SignalReading", "Wifi",
 ]

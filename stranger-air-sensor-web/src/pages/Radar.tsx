@@ -35,6 +35,12 @@ export default function RadarPage() {
   const onlineDevices = devices.filter(d => d.is_online);
   const strangers = devices.filter(d => !d.is_known && d.type !== 'cellular');
   const unknownTowers = devices.filter(d => !d.is_known && d.type === 'cellular');
+  const triangulated = devices.filter(d => d.position_quality === 'triangulated');
+  const [sensorCount, setSensorCount] = useState(0);
+
+  useEffect(() => {
+    api.sensors().then(s => setSensorCount(s.filter(x => x.is_active && x.pos_x !== null).length)).catch(() => {});
+  }, []);
 
   // Device with signal data
   const withSignal = devices.filter(d => d.signal_strength !== null);
@@ -96,7 +102,8 @@ export default function RadarPage() {
                     <div>2. 从每帧的 RadioTap 头中提取 <Tooltip title="Received Signal Strength Indicator，即接收信号强度指示"><u style={{ cursor: 'help' }}>RSSI 信号强度</u></Tooltip>（单位: dBm）</div>
                     <div>3. 信号越强（数值越接近0），设备距离传感器越近</div>
                     <div>4. 通过信号衰减模型估算出设备的大致距离</div>
-                    <div>5. 角度位置由 MAC 地址哈希决定（仅用于区分不同设备，<Tooltip title="单个 WiFi 传感器无法确定方向，角度仅为可视化展示"><u style={{ cursor: 'help' }}>不代表真实方位</u></Tooltip>）</div>
+                    <div>5. <b>方向估算：</b>部署 3 个以上传感器时，通过三角定位确定真实位置 (📍)</div>
+                    <div>6. <b>单个传感器：</b>无法判断方向，设备显示在随机角度（标注"方向未知"）</div>
                   </div>
                 </Col>
                 <Col span={12}>
@@ -213,6 +220,29 @@ export default function RadarPage() {
                     </Tooltip>
                   </span>
                   <Text strong style={{ fontSize: 13, fontFamily: 'var(--cyber-mono)', color: '#ff4d4f' }}>{unknownTowers.length}</Text>
+                </div>
+              )}
+              <div style={{ borderTop: '1px solid var(--cyber-border)', margin: '4px 0' }} />
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: 13 }}>
+                  <GlobalOutlined style={{ marginRight: 6, color: '#13c2c2' }} />
+                  定位传感器
+                  <Tooltip title="已注册并配置了位置的传感器。3个以上可启用三角定位。">
+                    <InfoCircleOutlined style={{ marginLeft: 4, color: '#bbb', fontSize: 10 }} />
+                  </Tooltip>
+                </span>
+                <Text strong style={{ fontSize: 13, fontFamily: 'var(--cyber-mono)', color: '#13c2c2' }}>{sensorCount}</Text>
+              </div>
+              {triangulated.length > 0 && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: 13 }}>
+                    <RadarChartOutlined style={{ marginRight: 6, color: '#52c41a' }} />
+                    已定位设备
+                    <Tooltip title="通过多传感器三角定位确定真实坐标的设备（📍标记）">
+                      <InfoCircleOutlined style={{ marginLeft: 4, color: '#bbb', fontSize: 10 }} />
+                    </Tooltip>
+                  </span>
+                  <Text strong style={{ fontSize: 13, fontFamily: 'var(--cyber-mono)', color: '#52c41a' }}>{triangulated.length}</Text>
                 </div>
               )}
             </div>

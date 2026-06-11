@@ -12,7 +12,7 @@ from sqlalchemy import desc
 
 from src.config import REDIS_URL
 from src.db.device_database import get_session
-from src.models import Device, Wifi, BeaconPackage, DeviceWifi, DeviceCluster
+from src.models import Device, Wifi, BeaconPackage, DeviceWifi, DeviceCluster, SignalReading
 from src.services.cluster_service import process_random_mac_device
 
 logger = logging.getLogger(__name__)
@@ -94,6 +94,8 @@ def register_sensor_routes(app):
         if not data or 'probes' not in data:
             return jsonify({'error': 'Missing probes field'}), 400
 
+        sensor_id = data.get('sensor_id', 'default')
+
         session = next(get_session())
         try:
             processed = 0
@@ -129,6 +131,26 @@ def register_sensor_routes(app):
                     )
                     session.add(device)
                     session.flush()
+
+                # Record per-sensor signal reading for triangulation
+                sig = p.get('signal_strength')
+                if sig is not None:
+                    distance = round(10 ** ((abs(sig) - 30) / 20), 1)
+                    reading = session.query(SignalReading).filter(
+                        SignalReading.sensor_id == sensor_id,
+                        SignalReading.device_mac == mac_address,
+                    ).first()
+                    if reading:
+                        reading.signal_strength = sig
+                        reading.distance = distance
+                        reading.update_time = datetime.now()
+                    else:
+                        session.add(SignalReading(
+                            sensor_id=sensor_id,
+                            device_mac=mac_address,
+                            signal_strength=sig,
+                            distance=distance,
+                        ))
 
                 ssid = p.get('ssid')
                 if ssid:

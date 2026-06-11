@@ -2,15 +2,22 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { api } from '../api/client';
 import type { RadarDevice } from '../types';
 
-/** Convert RSSI (typically -30 to -90) to normalized distance 0..1 (0=close, 1=far) */
-function rssiToDistance(rssi: number | null): number {
-  if (rssi === null) return 0.7;
-  const abs = Math.abs(rssi);
-  const norm = (abs - 20) / 70;
-  return Math.min(1, Math.max(0.05, norm));
+/** Radar radius in meters */
+const RADAR_SCALE = 25;
+
+/** Convert meters to radar coordinate (0=center, 1=edge) */
+function metersToRadar(meters: number): number {
+  return Math.min(1, Math.max(0.05, meters / RADAR_SCALE));
 }
 
-/** Deterministic angle from MAC address */
+/** Convert RSSI to estimated distance in meters */
+function rssiToMeters(rssi: number | null): number {
+  if (rssi === null) return 15;
+  const dist = Math.pow(10, (Math.abs(rssi) - 30) / 20);
+  return Math.max(0.5, Math.min(dist, RADAR_SCALE));
+}
+
+/** Deterministic angle from MAC — ONLY used when no real position available */
 function macToAngle(mac: string): number {
   let hash = 0;
   for (let i = 0; i < mac.length; i++) {
@@ -117,7 +124,7 @@ export default function RadarView() {
 
       // Concentric rings with distance labels
       const rings = [0.25, 0.5, 0.75, 1.0];
-      const ringLabels = ['~3m', '~10m', '~25m', '~50m+'];
+      const ringLabels = ['~6m', '~13m', '~19m', '~25m+'];
       rings.forEach((ri, idx) => {
         if (ri < 1) {
           ctx.beginPath();
@@ -201,11 +208,24 @@ export default function RadarView() {
       // Device blips
       const newBlips: BlipPosition[] = [];
       devices.forEach((dev) => {
-        const dist = rssiToDistance(dev.signal_strength);
-        const angle = macToAngle(dev.mac_address);
-        const blipR = dist * r;
-        const bx = x0 + Math.cos(angle) * blipR;
-        const by = y0 + Math.sin(angle) * blipR;
+        // Determine blip position: real triangulated coords if available, else RSSI fallback
+        let bx: number, by: number;
+        let hasRealPosition = false;
+
+        if (dev.pos_x !== null && dev.pos_y !== null) {
+          // Real triangulated position — convert meters to radar coordinates
+          bx = x0 + (dev.pos_x / RADAR_SCALE) * r;
+          by = y0 - (dev.pos_y / RADAR_SCALE) * r; // Y inverted (up = positive)
+          hasRealPosition = true;
+        } else {
+          // Fallback: RSSI distance + MAC hash angle (direction unknown)
+          const distMeters = rssiToMeters(dev.signal_strength);
+          const distNorm = metersToRadar(distMeters);
+          const angle = macToAngle(dev.mac_address);
+          bx = x0 + Math.cos(angle) * distNorm * r;
+          by = y0 + Math.sin(angle) * distNorm * r;
+        }
+
         const color = getDeviceColor(dev);
 
         // Cellular towers use diamond shape, others use circles

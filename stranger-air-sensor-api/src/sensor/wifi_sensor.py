@@ -38,6 +38,7 @@ MONITOR_IFACE = os.environ.get("SENSOR_MONITOR_IFACE", "mon0")
 CHANNELS = [int(c) for c in os.environ.get("SENSOR_CHANNELS", "1,6,11").split(",")]
 HOP_INTERVAL = int(os.environ.get("SENSOR_HOP_INTERVAL", "3"))
 LOG_LEVEL = os.environ.get("SENSOR_LOG_LEVEL", "INFO")
+SENSOR_ID = os.environ.get("SENSOR_ID", "default")
 
 logging.basicConfig(
     level=getattr(logging, LOG_LEVEL, logging.INFO),
@@ -287,7 +288,7 @@ def upload_data():
         try:
             resp = requests.post(
                 f"{API_BASE_URL}/api/sensor/beacons",
-                json={"beacons": beacons},
+                json={"beacons": beacons, "sensor_id": SENSOR_ID},
                 timeout=10,
             )
             if resp.status_code == 200:
@@ -305,7 +306,7 @@ def upload_data():
         try:
             resp = requests.post(
                 f"{API_BASE_URL}/api/sensor/probes",
-                json={"probes": probes},
+                json={"probes": probes, "sensor_id": SENSOR_ID},
                 timeout=10,
             )
             if resp.status_code == 200:
@@ -324,7 +325,7 @@ def upload_data():
 # Main loop
 # ---------------------------------------------------------------------------
 def main():
-    logger.info("=== WiFi Sensor Starting ===")
+    logger.info(f"=== WiFi Sensor Starting (ID: {SENSOR_ID}) ===")
     logger.info(f"API: {API_BASE_URL}")
     logger.info(f"PHY: {WIFI_PHY}, Monitor: {MONITOR_IFACE}")
     logger.info(f"Channels: {CHANNELS}, Hop interval: {HOP_INTERVAL}s")

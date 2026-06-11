@@ -8,7 +8,8 @@ from sqlalchemy import desc, func
 
 from src.config import REDIS_URL
 from src.db.device_database import get_session
-from src.models import Device, Wifi, BeaconPackage, DeviceWifi, BLEDevice, DeviceCluster, CellTower
+from src.models import Device, Wifi, BeaconPackage, DeviceWifi, BLEDevice, DeviceCluster, CellTower, Sensor, SignalReading
+from src.services.triangulation import estimate_device_position
 
 logger = logging.getLogger(__name__)
 redis_client = redis.from_url(REDIS_URL)
@@ -327,17 +328,38 @@ def register_routes(app):
     # ------------------------------------------------------------------
     @app.route('/api/radar', methods=['GET'])
     def radar():
-        """Return all devices with signal strength for radar visualization."""
+        """Return all devices with signal strength and estimated positions for radar."""
         session = next(get_session())
         try:
+            # Load sensor positions for triangulation
+            sensors = session.query(Sensor).filter(Sensor.is_active == True).all()
+            sensor_positions = {s.sensor_id: (s.pos_x or 0, s.pos_y or 0) for s in sensors if s.pos_x is not None}
+
             devices = session.query(Device).order_by(desc(Device.update_time)).limit(100).all()
             ble_devices = session.query(BLEDevice).order_by(desc(BLEDevice.update_time)).limit(50).all()
             cell_towers = session.query(CellTower).order_by(desc(CellTower.update_time)).limit(30).all()
             result = []
+
             for d in devices:
                 first_seen = d.create_time
                 last_seen = d.update_time
                 duration = int((last_seen - first_seen).total_seconds()) if first_seen and last_seen else 0
+
+                # Get per-sensor readings for triangulation
+                readings = session.query(SignalReading).filter(
+                    SignalReading.device_mac == d.mac_address
+                ).all()
+                readings_by_sensor = {r.sensor_id: r.signal_strength for r in readings if r.signal_strength is not None}
+
+                # Estimate position via triangulation
+                pos = None
+                position_quality = None
+                if len(sensor_positions) >= 2 and len(readings_by_sensor) >= 2:
+                    pos_result = estimate_device_position(readings_by_sensor, sensor_positions)
+                    if pos_result:
+                        pos = (pos_result[0], pos_result[1])
+                        position_quality = pos_result[2]
+
                 result.append({
                     'id': d.id,
                     'mac_address': d.mac_address,
@@ -348,7 +370,12 @@ def register_routes(app):
                     'signal_strength': d.last_signal_strength,
                     'is_online': (last_seen and duration < 3600),
                     'last_seen': last_seen.isoformat() if last_seen else None,
+                    'pos_x': pos[0] if pos else None,
+                    'pos_y': pos[1] if pos else None,
+                    'position_quality': position_quality,
+                    'sensor_count': len(readings_by_sensor),
                 })
+
             for b in ble_devices:
                 first_seen = b.create_time
                 last_seen = b.update_time
@@ -363,12 +390,16 @@ def register_routes(app):
                     'signal_strength': b.last_signal_strength,
                     'is_online': (last_seen and duration < 3600),
                     'last_seen': last_seen.isoformat() if last_seen else None,
+                    'pos_x': None,
+                    'pos_y': None,
+                    'position_quality': None,
+                    'sensor_count': 0,
                 })
+
             for t in cell_towers:
                 first_seen = t.create_time
                 last_seen = t.update_time
                 duration = int((last_seen - first_seen).total_seconds()) if first_seen and last_seen else 0
-                label = f"{'T' if t.network_type == '2G' else ''}{t.band or 'Cell'}"
                 result.append({
                     'id': t.id,
                     'mac_address': f"TOWER-{t.arfcn or t.id}-{t.pci or 0}",
@@ -379,6 +410,10 @@ def register_routes(app):
                     'signal_strength': t.signal_strength,
                     'is_online': (last_seen and duration < 3600),
                     'last_seen': last_seen.isoformat() if last_seen else None,
+                    'pos_x': None,
+                    'pos_y': None,
+                    'position_quality': None,
+                    'sensor_count': 0,
                 })
             return jsonify(result)
         finally:

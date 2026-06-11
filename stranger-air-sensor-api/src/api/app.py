@@ -7,6 +7,7 @@ from flask_socketio import SocketIO
 from src.api.ble_routes import register_ble_routes
 from src.api.cellular_routes import register_cellular_routes
 from src.api.routes import register_routes
+from src.api.sensor_mgmt_routes import register_sensor_mgmt_routes
 from src.api.sensor_routes import register_sensor_routes
 from src.api.ws import register_socketio
 
@@ -18,6 +19,7 @@ register_routes(app)
 register_sensor_routes(app)
 register_ble_routes(app)
 register_cellular_routes(app)
+register_sensor_mgmt_routes(app)
 register_socketio(socketio)
 
 if __name__ == '__main__':
