@@ -5,6 +5,7 @@ export interface Device {
   is_known: boolean;
   is_random_mac: boolean;
   cluster_id: number | null;
+  last_signal_strength: number | null;
   is_online: boolean;
   wifi_count: number;
   duration_seconds: number;
@@ -117,4 +118,17 @@ export interface DeviceCluster {
 
 export interface DeviceClusterDetail extends DeviceCluster {
   members: Device[];
+}
+
+export interface RadarDevice {
+  id: number;
+  mac_address: string;
+  type: 'wifi' | 'ble';
+  name?: string;
+  is_known: boolean;
+  is_random_mac: boolean;
+  cluster_id?: number | null;
+  signal_strength: number | null;
+  is_online: boolean;
+  last_seen: string | null;
 }

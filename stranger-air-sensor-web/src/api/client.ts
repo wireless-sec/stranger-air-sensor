@@ -1,6 +1,6 @@
-import type { Device, Wifi, BeaconPackage, Association, Stats, TimelineEvent, DeviceDetail, BLEDevice, DeviceCluster, DeviceClusterDetail } from '../types';
+import type { Device, Wifi, BeaconPackage, Association, Stats, TimelineEvent, DeviceDetail, BLEDevice, DeviceCluster, DeviceClusterDetail, RadarDevice } from '../types';
 
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:48297';
+const BASE_URL = import.meta.env.VITE_API_URL || '';
 
 async function fetchJSON<T>(path: string): Promise<T> {
   const res = await fetch(`${BASE_URL}${path}`);
@@ -51,4 +51,7 @@ export const api = {
     postJSON<{ id: number; is_confirmed: boolean }>(`/api/clusters/${id}/confirm`),
   mergeCluster: (targetId: number, sourceId: number) =>
     postJSON<{ merged: boolean; target_id: number }>(`/api/clusters/${targetId}/merge`, { source_cluster_id: sourceId }),
+
+  // Radar
+  radar: () => fetchJSON<RadarDevice[]>('/api/radar'),
 };
