@@ -132,3 +132,21 @@ export interface RadarDevice {
   is_online: boolean;
   last_seen: string | null;
 }
+
+export interface CellTower {
+  id: number;
+  mcc: number | null;
+  mnc: number | null;
+  lac: number | null;
+  cell_id: number | null;
+  arfcn: number | null;
+  pci: number | null;
+  band: string | null;
+  frequency_hz: number | null;
+  signal_strength: number | null;
+  network_type: string | null;
+  is_known: boolean;
+  source: string | null;
+  create_time: string | null;
+  update_time: string | null;
+}
