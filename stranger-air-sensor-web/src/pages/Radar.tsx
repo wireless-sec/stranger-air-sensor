@@ -1,18 +1,26 @@
-import { Card, Row, Col, Tag, Typography } from 'antd';
-import { RadarChartOutlined } from '@ant-design/icons';
+import { Card, Row, Col, Tag, Typography, Tooltip, Collapse, Badge } from 'antd';
+import {
+  RadarChartOutlined, QuestionCircleOutlined, InfoCircleOutlined,
+  GlobalOutlined, ApiOutlined, LaptopOutlined, SafetyCertificateOutlined,
+  ClockCircleOutlined, ThunderboltOutlined,
+} from '@ant-design/icons';
 import RadarView from '../components/RadarView';
 import { useEffect, useState, useCallback } from 'react';
 import { api } from '../api/client';
 import type { RadarDevice } from '../types';
 
-const { Text } = Typography;
+const { Text, Paragraph } = Typography;
 
 export default function RadarPage() {
   const [devices, setDevices] = useState<RadarDevice[]>([]);
   const [loading, setLoading] = useState(true);
+  const [lastUpdate, setLastUpdate] = useState<Date>(new Date());
 
   const fetchRadar = useCallback(() => {
-    api.radar().then(setDevices).catch(() => {}).finally(() => setLoading(false));
+    api.radar().then(data => {
+      setDevices(data);
+      setLastUpdate(new Date());
+    }).catch(() => {}).finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
@@ -23,11 +31,27 @@ export default function RadarPage() {
 
   const wifiDevices = devices.filter(d => d.type === 'wifi');
   const bleDevices = devices.filter(d => d.type === 'ble');
+  const cellTowers = devices.filter(d => d.type === 'cellular');
   const onlineDevices = devices.filter(d => d.is_online);
-  const strangers = devices.filter(d => !d.is_known);
+  const strangers = devices.filter(d => !d.is_known && d.type !== 'cellular');
+  const unknownTowers = devices.filter(d => !d.is_known && d.type === 'cellular');
+
+  // Device with signal data
+  const withSignal = devices.filter(d => d.signal_strength !== null);
+  const avgSignal = withSignal.length > 0
+    ? Math.round(withSignal.reduce((sum, d) => sum + (d.signal_strength || 0), 0) / withSignal.length)
+    : null;
+
+  const formatTime = (date: Date) => {
+    const diff = Math.floor((Date.now() - date.getTime()) / 1000);
+    if (diff < 5) return '刚刚';
+    if (diff < 60) return `${diff}秒前`;
+    return `${Math.floor(diff / 60)}分钟前`;
+  };
 
   return (
     <div style={{ padding: '24px 28px' }}>
+      {/* Header */}
       <div style={{ marginBottom: 20, display: 'flex', alignItems: 'center', gap: 12 }}>
         <RadarChartOutlined style={{ color: 'var(--cyber-primary)', fontSize: 22 }} />
         <div style={{ flex: 1 }}>
@@ -35,15 +59,77 @@ export default function RadarPage() {
             设备雷达
           </h2>
           <span style={{ color: 'var(--cyber-text-dim)', fontSize: 12 }}>
-            实时信号强度雷达图 · RSSI 距离估算 · 5秒刷新
+            实时监测周围无线设备 · 信号强度定位 · 5秒自动刷新
           </span>
         </div>
-        <Tag color="blue" style={{ fontSize: 12 }}>
-          共 {devices.length} 台设备
-        </Tag>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <Tooltip title={`上次更新: ${lastUpdate.toLocaleTimeString()}`}>
+            <Tag color="blue" style={{ fontSize: 12, display: 'flex', alignItems: 'center', gap: 4 }}>
+              <ClockCircleOutlined /> {formatTime(lastUpdate)}
+            </Tag>
+          </Tooltip>
+          <Tag color="geekblue" style={{ fontSize: 12 }}>
+            共 {devices.length} 个信号源
+          </Tag>
+        </div>
       </div>
 
+      {/* How It Works - collapsible explanation */}
+      <Collapse
+        ghost
+        style={{ marginBottom: 16 }}
+        items={[{
+          key: 'help',
+          label: (
+            <span style={{ fontSize: 13, color: 'var(--cyber-primary)', cursor: 'pointer' }}>
+              <QuestionCircleOutlined style={{ marginRight: 6 }} />
+              这个页面是什么？原理是什么？
+            </span>
+          ),
+          children: (
+            <div style={{ background: 'rgba(22, 119, 255, 0.03)', borderRadius: 8, padding: '16px 20px' }}>
+              <Row gutter={24}>
+                <Col span={12}>
+                  <div style={{ fontSize: 13, lineHeight: 1.8, color: 'var(--cyber-text)' }}>
+                    <div style={{ fontWeight: 600, marginBottom: 8 }}>📡 工作原理</div>
+                    <div>1. 传感器通过 WiFi 监听模式捕获周围的无线数据帧</div>
+                    <div>2. 从每帧的 RadioTap 头中提取 <Tooltip title="Received Signal Strength Indicator，即接收信号强度指示"><u style={{ cursor: 'help' }}>RSSI 信号强度</u></Tooltip>（单位: dBm）</div>
+                    <div>3. 信号越强（数值越接近0），设备距离传感器越近</div>
+                    <div>4. 通过信号衰减模型估算出设备的大致距离</div>
+                    <div>5. 角度位置由 MAC 地址哈希决定（仅用于区分不同设备，<Tooltip title="单个 WiFi 传感器无法确定方向，角度仅为可视化展示"><u style={{ cursor: 'help' }}>不代表真实方位</u></Tooltip>）</div>
+                  </div>
+                </Col>
+                <Col span={12}>
+                  <div style={{ fontSize: 13, lineHeight: 1.8, color: 'var(--cyber-text)' }}>
+                    <div style={{ fontWeight: 600, marginBottom: 8 }}>📏 距离估算说明</div>
+                    <div>RSSI → 距离转换使用简化对数模型：</div>
+                    <div style={{ fontFamily: 'monospace', background: 'rgba(0,0,0,0.04)', padding: '4px 8px', borderRadius: 4, margin: '4px 0', fontSize: 12 }}>
+                      distance ≈ 10<sup>(|RSSI| - 30) / 20</sup> 米
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--cyber-text-dim)', marginTop: 4 }}>
+                      * 距离为估算值，受墙壁、人体、天线方向等环境因素影响
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--cyber-text-dim)' }}>
+                      * 无信号数据的设备默认显示在雷达中部位置
+                    </div>
+                  </div>
+                  <div style={{ fontSize: 13, lineHeight: 1.8, color: 'var(--cyber-text)', marginTop: 12 }}>
+                    <div style={{ fontWeight: 600, marginBottom: 8 }}>🎨 颜色含义</div>
+                    <div><span style={{ color: '#52c41a' }}>● 绿色</span> = 已标记为已知的设备</div>
+                    <div><span style={{ color: '#ff4d4f' }}>● 红色</span> = 未知设备（陌生人）</div>
+                    <div><span style={{ color: '#fa8c16' }}>● 橙色</span> = 使用随机MAC地址的设备（通常是手机）</div>
+                    <div><span style={{ color: '#1890ff' }}>● 蓝色</span> = BLE 蓝牙设备</div>
+                    <div><span style={{ color: '#722ed1' }}>◆ 紫色菱形</span> = 蜂窝基站</div>
+                  </div>
+                </Col>
+              </Row>
+            </div>
+          ),
+        }]}
+      />
+
       <Row gutter={[16, 16]}>
+        {/* Radar canvas */}
         <Col xs={24} xl={18}>
           <Card
             loading={loading}
@@ -52,38 +138,139 @@ export default function RadarPage() {
             <RadarView />
           </Card>
         </Col>
+
+        {/* Stats sidebar */}
         <Col xs={24} xl={6}>
-          <Card title={<span style={{ fontSize: 12, letterSpacing: 0.5 }}>设备统计</span>} style={{ marginBottom: 16 }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <Text style={{ fontSize: 13 }}>WiFi 设备</Text>
+          {/* Device counts */}
+          <Card
+            title={
+              <span style={{ fontSize: 12, letterSpacing: 0.5 }}>
+                <ThunderboltOutlined style={{ marginRight: 6 }} />
+                信号源统计
+              </span>
+            }
+            style={{ marginBottom: 16 }}
+          >
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: 13 }}>
+                  <LaptopOutlined style={{ marginRight: 6, color: '#722ed1' }} />
+                  WiFi 设备
+                  <Tooltip title="通过 WiFi 监听模式捕获的 Probe Request 帧检测到的设备">
+                    <InfoCircleOutlined style={{ marginLeft: 4, color: '#bbb', fontSize: 10 }} />
+                  </Tooltip>
+                </span>
                 <Text strong style={{ fontSize: 13, fontFamily: 'var(--cyber-mono)', color: '#722ed1' }}>{wifiDevices.length}</Text>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <Text style={{ fontSize: 13 }}>BLE 设备</Text>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: 13 }}>
+                  <ApiOutlined style={{ marginRight: 6, color: '#1890ff' }} />
+                  BLE 蓝牙
+                  <Tooltip title="通过蓝牙扫描检测到的低功耗蓝牙设备（手表、耳机等）">
+                    <InfoCircleOutlined style={{ marginLeft: 4, color: '#bbb', fontSize: 10 }} />
+                  </Tooltip>
+                </span>
                 <Text strong style={{ fontSize: 13, fontFamily: 'var(--cyber-mono)', color: '#1890ff' }}>{bleDevices.length}</Text>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <Text style={{ fontSize: 13 }}>在线</Text>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: 13 }}>
+                  <GlobalOutlined style={{ marginRight: 6, color: '#722ed1' }} />
+                  蜂窝基站
+                  <Tooltip title="通过 RTL-SDR 或 USB Modem 检测到的周围蜂窝基站，未知基站可能是伪基站">
+                    <InfoCircleOutlined style={{ marginLeft: 4, color: '#bbb', fontSize: 10 }} />
+                  </Tooltip>
+                </span>
+                <Text strong style={{ fontSize: 13, fontFamily: 'var(--cyber-mono)', color: '#722ed1' }}>{cellTowers.length}</Text>
+              </div>
+              <div style={{ borderTop: '1px solid var(--cyber-border)', margin: '4px 0' }} />
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: 13 }}>
+                  <Badge status="success" style={{ marginRight: 6 }} />
+                  在线设备
+                  <Tooltip title="最近1小时内检测到信号的设备视为在线">
+                    <InfoCircleOutlined style={{ marginLeft: 4, color: '#bbb', fontSize: 10 }} />
+                  </Tooltip>
+                </span>
                 <Text strong style={{ fontSize: 13, fontFamily: 'var(--cyber-mono)', color: '#52c41a' }}>{onlineDevices.length}</Text>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <Text style={{ fontSize: 13 }}>陌生人</Text>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: 13 }}>
+                  <SafetyCertificateOutlined style={{ marginRight: 6, color: strangers.length > 0 ? '#ff4d4f' : '#52c41a' }} />
+                  陌生人
+                  <Tooltip title="未标记为已知的 WiFi/BLE 设备，可能是路过的人或潜在威胁">
+                    <InfoCircleOutlined style={{ marginLeft: 4, color: '#bbb', fontSize: 10 }} />
+                  </Tooltip>
+                </span>
                 <Text strong style={{ fontSize: 13, fontFamily: 'var(--cyber-mono)', color: strangers.length > 0 ? '#ff4d4f' : '#52c41a' }}>{strangers.length}</Text>
               </div>
+              {unknownTowers.length > 0 && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: 13 }}>
+                    <SafetyCertificateOutlined style={{ marginRight: 6, color: '#ff4d4f' }} />
+                    未知基站
+                    <Tooltip title="未标记为已知的蜂窝基站，可能是伪基站(IMSI Catcher)，建议排查">
+                      <InfoCircleOutlined style={{ marginLeft: 4, color: '#bbb', fontSize: 10 }} />
+                    </Tooltip>
+                  </span>
+                  <Text strong style={{ fontSize: 13, fontFamily: 'var(--cyber-mono)', color: '#ff4d4f' }}>{unknownTowers.length}</Text>
+                </div>
+              )}
             </div>
           </Card>
 
-          <Card title={<span style={{ fontSize: 12, letterSpacing: 0.5 }}>距离说明</span>}>
-            <div style={{ fontSize: 12, color: 'var(--cyber-text-dim)', lineHeight: 2 }}>
-              <div>🔴 中心 = 传感器位置</div>
-              <div>📏 距离基于 RSSI 信号强度估算</div>
-              <div>📡 近: -20 ~ -40 dBm</div>
-              <div>📡 中: -40 ~ -60 dBm</div>
-              <div>📡 远: -60 ~ -80 dBm</div>
-              <div>📡 极远: -80 ~ -90 dBm</div>
-              <div style={{ marginTop: 8, fontSize: 11, opacity: 0.7 }}>
-                * 距离为估算值，实际受环境因素影响
+          {/* Signal quality */}
+          {avgSignal !== null && (
+            <Card
+              title={
+                <span style={{ fontSize: 12, letterSpacing: 0.5 }}>
+                  <ThunderboltOutlined style={{ marginRight: 6 }} />
+                  信号概况
+                </span>
+              }
+              style={{ marginBottom: 16 }}
+            >
+              <div style={{ textAlign: 'center', padding: '8px 0' }}>
+                <div style={{ fontSize: 28, fontFamily: 'var(--cyber-mono)', fontWeight: 700, color: avgSignal > -60 ? '#52c41a' : avgSignal > -75 ? '#fa8c16' : '#ff4d4f' }}>
+                  {avgSignal} <span style={{ fontSize: 14 }}>dBm</span>
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--cyber-text-dim)', marginTop: 4 }}>
+                  平均信号强度（{withSignal.length}/{devices.length} 有数据）
+                </div>
+              </div>
+            </Card>
+          )}
+
+          {/* Distance explanation */}
+          <Card
+            title={
+              <span style={{ fontSize: 12, letterSpacing: 0.5 }}>
+                <RadarChartOutlined style={{ marginRight: 6 }} />
+                信号强度参考
+              </span>
+            }
+          >
+            <div style={{ fontSize: 12, color: 'var(--cyber-text-dim)', lineHeight: 2.2 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span>📡 -20 ~ -40 dBm</span>
+                <Tag color="green" style={{ fontSize: 10, lineHeight: '18px' }}>很近 ~1-3m</Tag>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span>📡 -40 ~ -60 dBm</span>
+                <Tag color="blue" style={{ fontSize: 10, lineHeight: '18px' }}>较近 ~3-10m</Tag>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span>📡 -60 ~ -80 dBm</span>
+                <Tag color="orange" style={{ fontSize: 10, lineHeight: '18px' }}>较远 ~10-30m</Tag>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span>📡 -80 ~ -90 dBm</span>
+                <Tag color="red" style={{ fontSize: 10, lineHeight: '18px' }}>很远 ~30-50m+</Tag>
+              </div>
+              <div style={{ marginTop: 10, fontSize: 11, opacity: 0.7, lineHeight: 1.6 }}>
+                <div>💡 雷达中心 = 传感器位置</div>
+                <div>💡 距离越近 = 信号越强</div>
+                <div>💡 菱形标记 = 蜂窝基站</div>
+                <div>💡 悬停查看设备详情</div>
               </div>
             </div>
           </Card>

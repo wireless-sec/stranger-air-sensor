@@ -123,7 +123,7 @@ export interface DeviceClusterDetail extends DeviceCluster {
 export interface RadarDevice {
   id: number;
   mac_address: string;
-  type: 'wifi' | 'ble';
+  type: 'wifi' | 'ble' | 'cellular';
   name?: string;
   is_known: boolean;
   is_random_mac: boolean;

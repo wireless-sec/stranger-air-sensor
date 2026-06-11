@@ -332,6 +332,7 @@ def register_routes(app):
         try:
             devices = session.query(Device).order_by(desc(Device.update_time)).limit(100).all()
             ble_devices = session.query(BLEDevice).order_by(desc(BLEDevice.update_time)).limit(50).all()
+            cell_towers = session.query(CellTower).order_by(desc(CellTower.update_time)).limit(30).all()
             result = []
             for d in devices:
                 first_seen = d.create_time
@@ -360,6 +361,22 @@ def register_routes(app):
                     'is_known': b.is_known,
                     'is_random_mac': b.is_random_mac,
                     'signal_strength': b.last_signal_strength,
+                    'is_online': (last_seen and duration < 3600),
+                    'last_seen': last_seen.isoformat() if last_seen else None,
+                })
+            for t in cell_towers:
+                first_seen = t.create_time
+                last_seen = t.update_time
+                duration = int((last_seen - first_seen).total_seconds()) if first_seen and last_seen else 0
+                label = f"{'T' if t.network_type == '2G' else ''}{t.band or 'Cell'}"
+                result.append({
+                    'id': t.id,
+                    'mac_address': f"TOWER-{t.arfcn or t.id}-{t.pci or 0}",
+                    'type': 'cellular',
+                    'name': t.band or t.network_type or 'Cell Tower',
+                    'is_known': t.is_known,
+                    'is_random_mac': False,
+                    'signal_strength': t.signal_strength,
                     'is_online': (last_seen and duration < 3600),
                     'last_seen': last_seen.isoformat() if last_seen else None,
                 })
