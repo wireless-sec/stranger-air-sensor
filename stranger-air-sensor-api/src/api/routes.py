@@ -43,6 +43,7 @@ def register_routes(app):
                     'oui_prefix': oui,
                     'is_known': d.is_known,
                     'is_random_mac': d.is_random_mac,
+                    'last_signal_strength': d.last_signal_strength,
                     'is_online': is_online,
                     'wifi_count': wifi_count,
                     'duration_seconds': duration_seconds,
@@ -84,6 +85,7 @@ def register_routes(app):
                 'oui_prefix': oui,
                 'is_known': d.is_known,
                 'is_random_mac': d.is_random_mac,
+                'last_signal_strength': d.last_signal_strength,
                 'first_seen': first_seen.isoformat() if first_seen else None,
                 'last_seen': last_seen.isoformat() if last_seen else None,
                 'duration_seconds': duration_seconds,
@@ -317,6 +319,51 @@ def register_routes(app):
                     'connected_wifis': wifi_names,
                 })
             return jsonify(events)
+        finally:
+            session.close()
+
+    # ------------------------------------------------------------------
+    # Radar
+    # ------------------------------------------------------------------
+    @app.route('/api/radar', methods=['GET'])
+    def radar():
+        """Return all devices with signal strength for radar visualization."""
+        session = next(get_session())
+        try:
+            devices = session.query(Device).order_by(desc(Device.update_time)).limit(100).all()
+            ble_devices = session.query(BLEDevice).order_by(desc(BLEDevice.update_time)).limit(50).all()
+            result = []
+            for d in devices:
+                first_seen = d.create_time
+                last_seen = d.update_time
+                duration = int((last_seen - first_seen).total_seconds()) if first_seen and last_seen else 0
+                result.append({
+                    'id': d.id,
+                    'mac_address': d.mac_address,
+                    'type': 'wifi',
+                    'is_known': d.is_known,
+                    'is_random_mac': d.is_random_mac,
+                    'cluster_id': d.cluster_id,
+                    'signal_strength': d.last_signal_strength,
+                    'is_online': (last_seen and duration < 3600),
+                    'last_seen': last_seen.isoformat() if last_seen else None,
+                })
+            for b in ble_devices:
+                first_seen = b.create_time
+                last_seen = b.update_time
+                duration = int((last_seen - first_seen).total_seconds()) if first_seen and last_seen else 0
+                result.append({
+                    'id': b.id,
+                    'mac_address': b.mac_address,
+                    'type': 'ble',
+                    'name': b.name,
+                    'is_known': b.is_known,
+                    'is_random_mac': b.is_random_mac,
+                    'signal_strength': b.last_signal_strength,
+                    'is_online': (last_seen and duration < 3600),
+                    'last_seen': last_seen.isoformat() if last_seen else None,
+                })
+            return jsonify(result)
         finally:
             session.close()
 

@@ -115,6 +115,9 @@ def register_sensor_routes(app):
                     # Update random MAC flag if changed
                     if is_random != device.is_random_mac:
                         device.is_random_mac = is_random
+                    signal = p.get('signal_strength')
+                    if signal is not None:
+                        device.last_signal_strength = signal
                 else:
                     # --- NEW DEVICE DETECTED ---
                     is_new_device = True
@@ -122,6 +125,7 @@ def register_sensor_routes(app):
                         mac_address=mac_address,
                         is_random_mac=is_random,
                         is_known=False,
+                        last_signal_strength=p.get('signal_strength'),
                     )
                     session.add(device)
                     session.flush()

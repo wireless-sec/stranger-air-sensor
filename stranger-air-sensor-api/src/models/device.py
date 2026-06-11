@@ -20,3 +20,4 @@ class Device(Base, TimestampMixin):
     cluster_id: Mapped[Optional[int]] = mapped_column(
         Integer, ForeignKey("device_clusters.id"), nullable=True, index=True
     )
+    last_signal_strength: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
