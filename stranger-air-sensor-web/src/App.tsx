@@ -6,6 +6,7 @@ import Timeline from './pages/Timeline';
 import Devices from './pages/Devices';
 import DeviceDetail from './pages/DeviceDetail';
 import BLEDevices from './pages/BLEDevices';
+import Radar from './pages/Radar';
 import './styles/theme.css';
 
 const { Sider, Content } = Layout;
@@ -36,6 +37,7 @@ function AppLayout() {
           selectedKeys={[selectedKey]}
           items={[
             { key: '/', icon: <DashboardOutlined />, label: '仪表盘' },
+            { key: '/radar', icon: <RadarChartOutlined />, label: '设备雷达' },
             { key: '/devices', icon: <LaptopOutlined />, label: 'WiFi 设备' },
             { key: '/ble', icon: <ApiOutlined />, label: 'BLE 设备' },
             { key: '/timeline', icon: <FieldTimeOutlined />, label: '时间线' },
@@ -48,6 +50,7 @@ function AppLayout() {
         <Content style={{ overflow: 'auto', height: '100vh' }}>
           <Routes>
             <Route path="/" element={<Dashboard />} />
+            <Route path="/radar" element={<Radar />} />
             <Route path="/devices" element={<Devices />} />
             <Route path="/devices/:id" element={<DeviceDetail />} />
             <Route path="/ble" element={<BLEDevices />} />
