@@ -1,4 +1,4 @@
-import type { Device, Wifi, BeaconPackage, Association, Stats, TimelineEvent, DeviceDetail, BLEDevice, DeviceCluster, DeviceClusterDetail, RadarDevice, CellTower, Sensor } from '../types';
+import type { Device, Wifi, BeaconPackage, Association, Stats, TimelineEvent, DeviceDetail, BLEDevice, DeviceCluster, DeviceClusterDetail, RadarDevice, CellTower, Sensor, Analytics } from '../types';
 
 const BASE_URL = import.meta.env.VITE_API_URL || '';
 
@@ -69,4 +69,6 @@ export const api = {
     postJSON<Sensor>('/api/sensors', data),
   deleteSensor: (id: number) =>
     postJSON<{ deleted: boolean }>(`/api/sensors/${id}`),
+  // Analytics
+  analytics: () => fetchJSON<Analytics>('/api/analytics'),
 };

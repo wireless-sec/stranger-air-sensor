@@ -169,3 +169,23 @@ export interface Sensor {
   create_time: string | null;
   update_time: string | null;
 }
+
+export interface Analytics {
+  channel_distribution: { channel: number; count: number }[];
+  signal_distribution: number[];
+  signal_stats: { min: number; max: number; avg: number; median: number } | null;
+  top_aps: { bssid: string; ssid: string | null; beacon_count: number; avg_signal: number }[];
+  device_types: {
+    total: number;
+    real_mac: number;
+    random_mac: number;
+    known: number;
+    unknown: number;
+    with_signal: number;
+  };
+  network_counts: {
+    distinct_ssids: number;
+    distinct_bssids: number;
+    total_beacons: number;
+  };
+}

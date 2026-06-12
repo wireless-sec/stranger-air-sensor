@@ -5,7 +5,7 @@ from datetime import datetime
 
 import redis
 from flask import jsonify, request
-from sqlalchemy import desc, func
+from sqlalchemy import desc, func, text
 
 from src.config import REDIS_URL
 from src.db.device_database import get_session
@@ -447,6 +447,71 @@ def register_routes(app):
                 'cell_tower_count': session.query(func.count(CellTower.id)).scalar(),
                 'sensor_count': session.query(func.count(Sensor.id)).filter(Sensor.is_active == True, Sensor.pos_x != None).scalar(),
                 'today_new_count': session.query(func.count(Device.id)).filter(Device.create_time >= datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)).scalar(),
+            })
+        finally:
+            session.close()
+
+    # ------------------------------------------------------------------
+    # Analytics
+    # ------------------------------------------------------------------
+    @app.route('/api/analytics', methods=['GET'])
+    def analytics():
+        """Return analytics data derived from real sensor data."""
+        session = next(get_session())
+        try:
+            # --- Channel utilization (from beacon data) ---
+            channel_rows = session.execute(
+                text('SELECT channel, count(*) as cnt FROM beacon_packages WHERE channel IS NOT NULL GROUP BY channel ORDER BY cnt DESC')
+            ).fetchall()
+            channel_dist = [{'channel': c, 'count': cnt} for c, cnt in channel_rows]
+
+            # --- Signal distribution (from beacon data) ---
+            signal_rows = session.execute(
+                text('SELECT signal_strength FROM beacon_packages WHERE signal_strength IS NOT NULL ORDER BY signal_strength')
+            ).fetchall()
+            signal_values = [s[0] for s in signal_rows]
+
+            # --- Top APs by beacon count ---
+            top_aps = session.execute(
+                text('SELECT bssid, ssid, count(*) as cnt, AVG(signal_strength)::int as avg_sig FROM beacon_packages GROUP BY bssid, ssid ORDER BY cnt DESC LIMIT 10')
+            ).fetchall()
+            top_ap_list = [{'bssid': b, 'ssid': s, 'beacon_count': c, 'avg_signal': a} for b, s, c, a in top_aps]
+
+            # --- Device types ---
+            device_type_counts = {
+                'total': session.query(func.count(Device.id)).scalar(),
+                'real_mac': session.query(func.count(Device.id)).filter(Device.is_random_mac == False).scalar(),
+                'random_mac': session.query(func.count(Device.id)).filter(Device.is_random_mac == True).scalar(),
+                'known': session.query(func.count(Device.id)).filter(Device.is_known == True).scalar(),
+                'unknown': session.query(func.count(Device.id)).filter(Device.is_known == False).scalar(),
+                'with_signal': session.query(func.count(Device.id)).filter(Device.last_signal_strength != None).scalar(),
+            }
+
+            # --- Signal stats ---
+            sig_stats = session.execute(
+                text('SELECT MIN(signal_strength), MAX(signal_strength), AVG(signal_strength)::int, PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY signal_strength)::int FROM beacon_packages WHERE signal_strength IS NOT NULL')
+            ).fetchone()
+            signal_stats = {
+                'min': sig_stats[0],
+                'max': sig_stats[1],
+                'avg': sig_stats[2],
+                'median': sig_stats[3],
+            } if sig_stats and sig_stats[0] is not None else None
+
+            # --- Distinct networks (SSIDs + BSSIDs) ---
+            network_counts = {
+                'distinct_ssids': session.execute(text('SELECT count(DISTINCT ssid) FROM beacon_packages WHERE ssid IS NOT NULL')).scalar(),
+                'distinct_bssids': session.execute(text('SELECT count(DISTINCT bssid) FROM beacon_packages')).scalar(),
+                'total_beacons': session.query(func.count(BeaconPackage.id)).scalar(),
+            }
+
+            return jsonify({
+                'channel_distribution': channel_dist,
+                'signal_distribution': signal_values,
+                'signal_stats': signal_stats,
+                'top_aps': top_ap_list,
+                'device_types': device_type_counts,
+                'network_counts': network_counts,
             })
         finally:
             session.close()
