@@ -269,6 +269,22 @@ export default function RadarView() {
           ctx.globalAlpha = 1;
         }
 
+        // Position quality indicator
+        if (dev.position_quality === 'triangulated') {
+          ctx.font = '8px sans-serif';
+          ctx.fillStyle = '#52c41a';
+          ctx.fillText('📍', bx + blipSize + 2, by - 2);
+        } else if (dev.position_quality === 'bilateral') {
+          ctx.font = '8px sans-serif';
+          ctx.fillStyle = '#fa8c16';
+          ctx.fillText('📍', bx + blipSize + 2, by - 2);
+        } else if (!hasRealPosition && dev.type !== 'cellular') {
+          // Show "direction unknown" indicator for devices without real position
+          ctx.font = '7px sans-serif';
+          ctx.fillStyle = 'rgba(134, 144, 156, 0.5)';
+          ctx.fillText('?', bx + blipSize + 2, by - 2);
+        }
+
         // Label for online devices
         if (dev.is_online) {
           ctx.font = '9px monospace';

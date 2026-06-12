@@ -102,8 +102,11 @@ export default function RadarPage() {
                     <div>2. 从每帧的 RadioTap 头中提取 <Tooltip title="Received Signal Strength Indicator，即接收信号强度指示"><u style={{ cursor: 'help' }}>RSSI 信号强度</u></Tooltip>（单位: dBm）</div>
                     <div>3. 信号越强（数值越接近0），设备距离传感器越近</div>
                     <div>4. 通过信号衰减模型估算出设备的大致距离</div>
-                    <div>5. <b>方向估算：</b>部署 3 个以上传感器时，通过三角定位确定真实位置 (📍)</div>
-                    <div>6. <b>单个传感器：</b>无法判断方向，设备显示在随机角度（标注"方向未知"）</div>
+                    <div>5. <b>方向估算（三角定位）：</b>需要 <span style={{ color: '#fa8c16', fontWeight: 700 }}>至少 3 个传感器</span> 布置在不同位置，通过信号强度的差异计算出设备的真实位置 (📍)</div>
+                    <div>6. <b>1-2个传感器时：</b>无法确定方向，设备仅按信号强度估算距离，显示在随机角度</div>
+                    <div style={{ fontSize: 12, color: 'var(--cyber-text-dim)', marginTop: 6, padding: '6px 10px', background: 'rgba(250, 140, 22, 0.08)', borderRadius: 4 }}>
+                      ⚠️ <b>注意：</b>当前雷达上设备的方向角来自 MAC 地址哈希，<b>不代表真实方位</b>。需要部署 3 台以上传感器并在页面注册位置后，才能启用三角定位确定真实方向。
+                    </div>
                   </div>
                 </Col>
                 <Col span={12}>
@@ -233,6 +236,11 @@ export default function RadarPage() {
                 </span>
                 <Text strong style={{ fontSize: 13, fontFamily: 'var(--cyber-mono)', color: '#13c2c2' }}>{sensorCount}</Text>
               </div>
+              {sensorCount < 3 && (
+                <div style={{ marginTop: 8, padding: '6px 10px', background: 'rgba(250, 140, 22, 0.06)', borderRadius: 4, fontSize: 11, color: '#fa8c16', lineHeight: 1.5 }}>
+                  ⚠️ 需要至少 <b>{3 - sensorCount}</b> 个传感器（已配置 {sensorCount} 个）才能启用真实三角定位
+                </div>
+              )}
               {triangulated.length > 0 && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ fontSize: 13 }}>
