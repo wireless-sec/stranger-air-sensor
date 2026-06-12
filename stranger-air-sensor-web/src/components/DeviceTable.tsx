@@ -18,17 +18,45 @@ function getDistanceTag(rssi: number | null) {
   return <Tag color="red" style={{ fontSize: 10 }}>很远</Tag>;
 }
 
+function inferDeviceType(d: Device): string {
+  // Heuristic: random MAC + strong signal + probe wifis = smartphone
+  if (d.is_random_mac && d.wifi_count > 0 && d.duration_seconds < 7200) return '手机';
+  if (d.is_random_mac && d.duration_seconds < 7200) return '移动设备';
+  if (d.is_random_mac) return '随机MAC设备';
+  if (d.wifi_count > 2) return '工作站';
+  if (d.wifi_count > 0) return 'WiFi客户端';
+  if (d.duration_seconds > 86400) return '常驻设备';
+  return '临时设备';
+}
+
 const columns: ColumnsType<Device> = [
   {
     title: 'MAC 地址',
     dataIndex: 'mac_address',
     key: 'mac_address',
     width: 160,
-    render: (mac: string) => (
-      <Tag style={{ fontFamily: 'var(--cyber-mono)', fontSize: 11, background: 'rgba(22,119,255,0.06)', borderColor: 'rgba(22,119,255,0.2)', color: '#1677ff' }}>
-        {mac}
-      </Tag>
+    render: (mac: string, record) => (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+        <Tag style={{ fontFamily: 'var(--cyber-mono)', fontSize: 11, background: 'rgba(22,119,255,0.06)', borderColor: 'rgba(22,119,255,0.2)', color: '#1677ff' }}>
+          {mac}
+        </Tag>
+        {record.vendor && (
+          <span style={{ fontSize: 10, color: 'var(--cyber-text-dim)', paddingLeft: 4 }}>
+            {record.vendor}
+          </span>
+        )}
+      </div>
     ),
+  },
+  {
+    title: '类型推断',
+    key: 'device_type',
+    width: 80,
+    render: (_, record) => {
+      const dt = inferDeviceType(record);
+      const color = dt === '手机' ? 'purple' : dt === '移动设备' ? 'orange' : dt === '工作站' ? 'blue' : 'default';
+      return <Tag color={color} style={{ fontSize: 10 }}>{dt}</Tag>;
+    },
   },
   {
     title: '距离',

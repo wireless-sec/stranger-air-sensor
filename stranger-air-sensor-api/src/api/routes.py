@@ -1,6 +1,7 @@
 # stranger-air-sensor-api/src/api/routes.py
 import json
 import logging
+from datetime import datetime
 
 import redis
 from flask import jsonify, request
@@ -10,6 +11,7 @@ from src.config import REDIS_URL
 from src.db.device_database import get_session
 from src.models import Device, Wifi, BeaconPackage, DeviceWifi, BLEDevice, DeviceCluster, CellTower, Sensor, SignalReading
 from src.services.triangulation import estimate_device_position
+from src.services.oui_lookup import lookup_vendor
 
 logger = logging.getLogger(__name__)
 redis_client = redis.from_url(REDIS_URL)
@@ -38,10 +40,12 @@ def register_routes(app):
                 duration_seconds = int((last_seen - first_seen).total_seconds()) if first_seen and last_seen else 0
                 is_online = (last_seen and duration_seconds < 3600)
                 oui = d.mac_address[:8].upper() if d.mac_address else None
+                vendor = lookup_vendor(oui[:8] if oui else "") if oui else ""
                 result.append({
                     'id': d.id,
                     'mac_address': d.mac_address,
                     'oui_prefix': oui,
+                    'vendor': vendor,
                     'is_known': d.is_known,
                     'is_random_mac': d.is_random_mac,
                     'last_signal_strength': d.last_signal_strength,
@@ -442,6 +446,7 @@ def register_routes(app):
                 'ble_stranger_count': session.query(func.count(BLEDevice.id)).filter(BLEDevice.is_known == False).scalar(),
                 'cell_tower_count': session.query(func.count(CellTower.id)).scalar(),
                 'sensor_count': session.query(func.count(Sensor.id)).filter(Sensor.is_active == True, Sensor.pos_x != None).scalar(),
+                'today_new_count': session.query(func.count(Device.id)).filter(Device.create_time >= datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)).scalar(),
             })
         finally:
             session.close()

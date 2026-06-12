@@ -150,14 +150,19 @@ export default function DevicesPage() {
       },
     },
     {
-      title: 'OUI',
+      title: 'OUI / 厂商',
       dataIndex: 'oui_prefix',
       key: 'oui_prefix',
-      width: 100,
-      render: (oui: string | null) => (
-        <span style={{ fontSize: 12, color: 'var(--cyber-text-dim)', fontFamily: 'var(--cyber-mono)' }}>
-          {oui || '-'}
-        </span>
+      width: 120,
+      render: (oui: string | null, record) => (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+          <span style={{ fontSize: 12, color: 'var(--cyber-text-dim)', fontFamily: 'var(--cyber-mono)' }}>
+            {oui || '-'}
+          </span>
+          {record.vendor && (
+            <Tag color="geekblue" style={{ fontSize: 10, margin: 0 }}>{record.vendor}</Tag>
+          )}
+        </div>
       ),
     },
     {

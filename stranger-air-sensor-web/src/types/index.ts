@@ -2,6 +2,7 @@ export interface Device {
   id: number;
   mac_address: string;
   oui_prefix: string | null;
+  vendor: string;
   is_known: boolean;
   is_random_mac: boolean;
   cluster_id: number | null;
@@ -53,6 +54,7 @@ export interface Stats {
   ble_stranger_count: number;
   cell_tower_count: number;
   sensor_count: number;
+  today_new_count: number;
 }
 
 export interface TimelineEvent {

@@ -7,6 +7,7 @@ import {
   SafetyCertificateOutlined,
   ApiOutlined,
   GlobalOutlined,
+  ClockCircleOutlined,
 } from '@ant-design/icons';
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
@@ -20,6 +21,7 @@ const cards = [
   { key: 'wifi_count' as const, label: 'WiFi AP', icon: WifiOutlined, color: '#722ed1' },
   { key: 'ble_device_count' as const, label: 'BLE 设备', icon: ApiOutlined, color: '#1890ff' },
   { key: 'cell_tower_count' as const, label: '蜂窝基站', icon: GlobalOutlined, color: '#722ed1' },
+  { key: 'today_new_count' as const, label: '今日新设备', icon: ClockCircleOutlined, color: '#fa8c16' },
 ];
 
 export default function StatsCards() {
