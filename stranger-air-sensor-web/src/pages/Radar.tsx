@@ -1,4 +1,5 @@
-import { Card, Row, Col, Tag, Typography, Tooltip, Collapse, Badge } from 'antd';
+import { Card, Row, Col, Tag, Typography, Tooltip, Collapse, Badge, Table } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
 import {
   RadarChartOutlined, QuestionCircleOutlined, InfoCircleOutlined,
   GlobalOutlined, ApiOutlined, LaptopOutlined, SafetyCertificateOutlined,
@@ -8,8 +9,91 @@ import RadarView from '../components/RadarView';
 import { useEffect, useState, useCallback } from 'react';
 import { api } from '../api/client';
 import type { RadarDevice } from '../types';
+import dayjs from 'dayjs';
+import relativeTime from 'dayjs/plugin/relativeTime';
+import 'dayjs/locale/zh-cn';
+
+dayjs.extend(relativeTime);
+dayjs.locale('zh-cn');
 
 const { Text, Paragraph } = Typography;
+
+function getDistanceTag(rssi: number | null) {
+  if (rssi === null) return <Tag style={{ fontSize: 10 }}>—</Tag>;
+  if (rssi > -40) return <Tag color="green" style={{ fontSize: 10 }}>很近</Tag>;
+  if (rssi > -60) return <Tag color="blue" style={{ fontSize: 10 }}>较近</Tag>;
+  if (rssi > -80) return <Tag color="orange" style={{ fontSize: 10 }}>较远</Tag>;
+  return <Tag color="red" style={{ fontSize: 10 }}>很远</Tag>;
+}
+
+function getTypeTag(dev: RadarDevice) {
+  if (dev.type === 'cellular') return <Tag color="purple" style={{ fontSize: 10 }}>基站</Tag>;
+  if (dev.type === 'ble') return <Tag color="blue" style={{ fontSize: 10 }}>BLE</Tag>;
+  return <Tag color="geekblue" style={{ fontSize: 10 }}>WiFi</Tag>;
+}
+
+function getIdentityTag(dev: RadarDevice) {
+  if (dev.type === 'cellular') return dev.is_known ? <Tag color="green" style={{ fontSize: 10 }}>已知</Tag> : <Tag color="red" style={{ fontSize: 10 }}>未知</Tag>;
+  if (dev.is_known) return <Tag color="green" style={{ fontSize: 10 }}>已知</Tag>;
+  if (dev.is_random_mac) return <Tag color="orange" style={{ fontSize: 10 }}>随机MAC</Tag>;
+  return <Tag color="red" style={{ fontSize: 10 }}>陌生人</Tag>;
+}
+
+const deviceColumns: ColumnsType<RadarDevice> = [
+  {
+    title: '设备',
+    dataIndex: 'mac_address',
+    key: 'mac',
+    width: 160,
+    render: (mac: string, r) => (
+      <span style={{ fontFamily: 'var(--cyber-mono)', fontSize: 11, color: 'var(--cyber-text)' }}>
+        {r.type === 'cellular' ? (r.name || mac) : mac}
+      </span>
+    ),
+  },
+  {
+    title: '类型',
+    key: 'type',
+    width: 50,
+    render: (_, r) => getTypeTag(r),
+  },
+  {
+    title: '身份',
+    key: 'identity',
+    width: 70,
+    render: (_, r) => getIdentityTag(r),
+  },
+  {
+    title: '信号',
+    dataIndex: 'signal_strength',
+    key: 'signal',
+    width: 70,
+    sorter: (a, b) => (a.signal_strength ?? -200) - (b.signal_strength ?? -200),
+    defaultSortOrder: 'descend',
+    render: (s: number | null) => (
+      <span style={{ fontSize: 11, fontFamily: 'var(--cyber-mono)', color: s && s > -60 ? '#52c41a' : s && s > -80 ? '#fa8c16' : '#ff4d4f' }}>
+        {s ?? '—'} dBm
+      </span>
+    ),
+  },
+  {
+    title: '距离',
+    dataIndex: 'signal_strength',
+    key: 'distance',
+    width: 50,
+    render: (s: number | null) => getDistanceTag(s),
+  },
+  {
+    title: '定位',
+    key: 'position',
+    width: 50,
+    render: (_, r) => r.position_quality === 'triangulated'
+      ? <Tag color="green" style={{ fontSize: 10 }}>📍 精准</Tag>
+      : r.position_quality === 'bilateral'
+        ? <Tag color="orange" style={{ fontSize: 10 }}>📍 粗略</Tag>
+        : <Tag style={{ fontSize: 10, color: '#bbb' }}>? 未知</Tag>,
+  },
+];
 
 export default function RadarPage() {
   const [devices, setDevices] = useState<RadarDevice[]>([]);
@@ -314,6 +398,23 @@ export default function RadarPage() {
           </Card>
         </Col>
       </Row>
+
+      {/* Device list below radar */}
+      <Card
+        title={<span style={{ fontSize: 12, letterSpacing: 0.5 }}>📋 设备详情列表</span>}
+        style={{ marginTop: 16 }}
+        styles={{ body: { padding: '8px 16px' } }}
+      >
+        <Table
+          dataSource={devices}
+          columns={deviceColumns}
+          rowKey="id"
+          size="small"
+          pagination={false}
+          scroll={{ y: 240 }}
+          locale={{ emptyText: '暂无设备数据 — 请确保传感器正在运行' }}
+        />
+      </Card>
     </div>
   );
 }

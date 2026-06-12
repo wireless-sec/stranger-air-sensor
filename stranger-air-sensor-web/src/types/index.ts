@@ -51,6 +51,8 @@ export interface Stats {
   association_count: number;
   ble_device_count: number;
   ble_stranger_count: number;
+  cell_tower_count: number;
+  sensor_count: number;
 }
 
 export interface TimelineEvent {

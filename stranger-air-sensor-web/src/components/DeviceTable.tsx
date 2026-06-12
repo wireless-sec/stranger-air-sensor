@@ -10,6 +10,14 @@ import 'dayjs/locale/zh-cn';
 dayjs.extend(relativeTime);
 dayjs.locale('zh-cn');
 
+function getDistanceTag(rssi: number | null) {
+  if (rssi === null) return <Tag style={{ fontSize: 10 }}>—</Tag>;
+  if (rssi > -40) return <Tag color="green" style={{ fontSize: 10 }}>很近</Tag>;
+  if (rssi > -60) return <Tag color="blue" style={{ fontSize: 10 }}>较近</Tag>;
+  if (rssi > -80) return <Tag color="orange" style={{ fontSize: 10 }}>较远</Tag>;
+  return <Tag color="red" style={{ fontSize: 10 }}>很远</Tag>;
+}
+
 const columns: ColumnsType<Device> = [
   {
     title: 'MAC 地址',
@@ -21,6 +29,13 @@ const columns: ColumnsType<Device> = [
         {mac}
       </Tag>
     ),
+  },
+  {
+    title: '距离',
+    dataIndex: 'last_signal_strength',
+    key: 'distance',
+    width: 60,
+    render: (rssi: number | null) => getDistanceTag(rssi),
   },
   {
     title: '首次发现',

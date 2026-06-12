@@ -441,6 +441,7 @@ def register_routes(app):
                 'ble_device_count': session.query(func.count(BLEDevice.id)).scalar(),
                 'ble_stranger_count': session.query(func.count(BLEDevice.id)).filter(BLEDevice.is_known == False).scalar(),
                 'cell_tower_count': session.query(func.count(CellTower.id)).scalar(),
+                'sensor_count': session.query(func.count(Sensor.id)).filter(Sensor.is_active == True, Sensor.pos_x != None).scalar(),
             })
         finally:
             session.close()

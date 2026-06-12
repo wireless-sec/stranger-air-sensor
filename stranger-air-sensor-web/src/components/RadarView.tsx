@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { api } from '../api/client';
-import type { RadarDevice } from '../types';
+import type { RadarDevice, Sensor } from '../types';
 
 /** Radar radius in meters */
 const RADAR_SCALE = 25;
@@ -61,10 +61,12 @@ export default function RadarView() {
   const angleRef = useRef(0);
   const blipsRef = useRef<BlipPosition[]>([]);
   const [devices, setDevices] = useState<RadarDevice[]>([]);
+  const [sensors, setSensors] = useState<Sensor[]>([]);
   const [hovered, setHovered] = useState<BlipPosition | null>(null);
 
   const fetchDevices = useCallback(() => {
     api.radar().then(setDevices).catch(() => {});
+    api.sensors().then(setSensors).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -204,6 +206,23 @@ export default function RadarView() {
       ctx.fillStyle = 'rgba(22, 119, 255, 0.8)';
       ctx.textAlign = 'center';
       ctx.fillText('SENSOR', x0, y0 + 18);
+
+      // Draw registered sensor positions
+      sensors.filter(s => s.is_active && s.pos_x !== null).forEach((s) => {
+        const sx = x0 + ((s.pos_x || 0) / RADAR_SCALE) * r;
+        const sy = y0 - ((s.pos_y || 0) / RADAR_SCALE) * r;
+        // Sensor square marker
+        ctx.shadowColor = '#13c2c2';
+        ctx.shadowBlur = 8;
+        ctx.fillStyle = '#13c2c2';
+        ctx.fillRect(sx - 4, sy - 4, 8, 8);
+        ctx.shadowBlur = 0;
+        // Sensor label
+        ctx.font = '9px monospace';
+        ctx.fillStyle = '#13c2c2';
+        ctx.textAlign = 'center';
+        ctx.fillText(s.name || s.sensor_id, sx, sy - 8);
+      });
 
       // Device blips
       const newBlips: BlipPosition[] = [];
