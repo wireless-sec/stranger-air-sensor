@@ -27,9 +27,10 @@ def sqlite_session():
 
 @pytest.fixture
 def client(sqlite_session, monkeypatch):
-    """Flask 测试客户端，把 alert_routes 的 get_session 指向内存 SQLite。"""
-    from src.api import alert_routes
+    """Flask 测试客户端，把所有路由模块的 get_session 指向内存 SQLite。"""
+    from src.api import alert_routes, routes
     monkeypatch.setattr(alert_routes, "get_session", sqlite_session)
+    monkeypatch.setattr(routes, "get_session", sqlite_session)
     from src.api.app import app
     app.config.update(TESTING=True)
     return app.test_client()

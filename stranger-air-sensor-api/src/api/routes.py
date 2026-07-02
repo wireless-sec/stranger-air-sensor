@@ -537,6 +537,11 @@ def register_routes(app):
                     'id': c.id,
                     'label': c.label,
                     'ssid_fingerprint': c.ssid_fingerprint,
+                    'ie_fingerprint': c.ie_fingerprint,
+                    'vendor_guess': c.vendor_guess,
+                    'confidence': c.confidence,
+                    'is_known': c.is_known,
+                    'rotation_count': c.rotation_count,
                     'signal_min': c.signal_min,
                     'signal_max': c.signal_max,
                     'is_confirmed': c.is_confirmed,
@@ -580,6 +585,12 @@ def register_routes(app):
                 'id': cluster.id,
                 'label': cluster.label,
                 'ssid_fingerprint': cluster.ssid_fingerprint,
+                'ie_fingerprint': cluster.ie_fingerprint,
+                'vendor_guess': cluster.vendor_guess,
+                'confidence': cluster.confidence,
+                'is_known': cluster.is_known,
+                'rotation_count': cluster.rotation_count,
+                'last_sequence_number': cluster.last_sequence_number,
                 'signal_min': cluster.signal_min,
                 'signal_max': cluster.signal_max,
                 'is_confirmed': cluster.is_confirmed,
@@ -624,6 +635,30 @@ def register_routes(app):
             return jsonify({'id': cluster.id, 'is_confirmed': True})
         except Exception as e:
             session.rollback()
+            return jsonify({'error': str(e)}), 500
+        finally:
+            session.close()
+
+    @app.route('/api/clusters/<int:cluster_id>/mark-known', methods=['POST'])
+    def mark_cluster_known(cluster_id):
+        """标记聚类为已知，并把已知状态传播到全部当前成员 MAC。"""
+        session = next(get_session())
+        try:
+            cluster = session.query(DeviceCluster).get(cluster_id)
+            if not cluster:
+                return jsonify({'error': 'Cluster not found'}), 404
+            cluster.is_known = True
+            updated = (
+                session.query(Device)
+                .filter(Device.cluster_id == cluster_id, Device.is_known == False)  # noqa: E712
+                .update({Device.is_known: True}, synchronize_session='fetch')
+            )
+            session.commit()
+            logger.info(f"Cluster {cluster_id} marked known, {updated} members propagated")
+            return jsonify({'id': cluster.id, 'is_known': True, 'members_marked': updated})
+        except Exception as e:
+            session.rollback()
+            logger.error(f"Mark cluster known failed: {e}")
             return jsonify({'error': str(e)}), 500
         finally:
             session.close()
