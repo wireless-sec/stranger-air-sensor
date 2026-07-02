@@ -13,7 +13,7 @@ from sqlalchemy import desc
 from src.config import REDIS_URL
 from src.db.device_database import get_session
 from src.models import Device, Wifi, BeaconPackage, DeviceWifi, DeviceCluster, SignalReading
-from src.services.cluster_service import process_random_mac_device
+from src.services.mac_reconciliation_service import reconcile_random_mac
 from src.services.stranger_detection_service import detect_stranger
 from src.services.oui_lookup import lookup_vendor
 
@@ -167,18 +167,22 @@ def register_sensor_routes(app):
                     if not existing:
                         session.add(DeviceWifi(device_id=device.id, wifi_id=wifi.id))
 
-                # --- 随机 MAC 聚类（保留原有逻辑，为评分提供 is_clustered / cluster_label）---
+                # --- 随机 MAC 虚拟设备对齐（IE 指纹 / 序列号 / SSID / 信号 多特征概率聚类）---
                 cluster_id = None
                 cluster_label = None
+                cluster_confidence = None
                 if device.is_random_mac:
-                    cluster_id = process_random_mac_device(
-                        mac_address, ssid, sig, device
+                    cluster_id, cluster_confidence = reconcile_random_mac(
+                        session, device, mac_address, ssid, sig,
+                        p.get("ie_fingerprint"), p.get("vendor_ouis") or [],
+                        p.get("sequence_number"),
                     )
                     if cluster_id:
                         session.flush()
                         cluster = session.query(DeviceCluster).get(cluster_id)
                         if cluster:
                             cluster_label = cluster.label
+                            cluster_confidence = cluster.confidence
 
                 # --- 统一陌生人检测（驻留白名单 / 风险评分 / 消失后再告警 / 持久化）---
                 vendor = lookup_vendor(mac_address[:8].upper()) if mac_address else ""
@@ -192,6 +196,7 @@ def register_sensor_routes(app):
                     alert_payload['channel'] = p.get('channel')
                     alert_payload['cluster_id'] = cluster_id
                     alert_payload['cluster_label'] = cluster_label
+                    alert_payload['cluster_confidence'] = cluster_confidence
                     stranger_alerts.append(alert_payload)
 
                 try:
