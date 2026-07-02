@@ -13,6 +13,9 @@ from sqlalchemy import desc, func
 from src.config import REDIS_URL
 from src.db.device_database import get_session
 from src.models import BLEDevice
+from src.services.stranger_detection_service import (
+    compute_risk_score, score_to_level, record_stranger_alert,
+)
 
 logger = logging.getLogger(__name__)
 redis_client = redis.from_url(REDIS_URL)
@@ -95,23 +98,41 @@ def register_ble_routes(app):
 
             session.commit()
 
-            # Send stranger alerts for new BLE devices
+            # Send stranger alerts for new BLE devices（复用统一评分 + 持久化 + 正确频道）
+            now = datetime.now()
             for nd in new_devices:
+                mac = nd['mac_address']
+                score = compute_risk_score(
+                    is_random=nd.get('is_random_mac', False),
+                    signal_strength=nd.get('signal_strength'),
+                    seen_days=0,
+                    now=now,
+                    vendor="",
+                )
+                level = score_to_level(score)
+                label = nd.get('name') or mac
+                message = f"🔵 新 BLE 设备 风险{score} — {label}"
+                record_stranger_alert(
+                    session, 'ble', mac, level, score, message,
+                    signal_strength=nd.get('signal_strength'),
+                )
                 try:
-                    redis_client.publish('stranger_alerts', json.dumps({
-                        'mac_address': nd['mac_address'],
-                        'name': nd['name'],
-                        'device_type': nd['device_type'],
-                        'signal_strength': nd['signal_strength'],
-                        'is_random_mac': nd['is_random_mac'],
-                        'alert_level': 'medium' if nd['is_random_mac'] else 'high',
-                        'message': f'🦷新 BLE 设备: {nd["name"] or nd["mac_address"]}',
+                    redis_client.publish('stranger_alert', json.dumps({  # 修正：单数频道
+                        'device_type': 'ble',
+                        'mac_address': mac,
+                        'name': nd.get('name'),
+                        'signal_strength': nd.get('signal_strength'),
+                        'is_random_mac': nd.get('is_random_mac', False),
+                        'alert_level': level,
+                        'risk_score': score,
+                        'message': message,
                         'source': 'ble',
-                        'timestamp': datetime.now().isoformat(),
+                        'timestamp': now.isoformat(),
                     }))
                 except Exception as e:
                     logger.warning(f"BLE stranger alert failed: {e}")
 
+            session.commit()
             return jsonify({'processed': processed, 'new': len(new_devices)})
         except Exception as e:
             session.rollback()
