@@ -14,6 +14,8 @@ from src.config import REDIS_URL
 from src.db.device_database import get_session
 from src.models import Device, Wifi, BeaconPackage, DeviceWifi, DeviceCluster, SignalReading
 from src.services.cluster_service import process_random_mac_device
+from src.services.stranger_detection_service import detect_stranger
+from src.services.oui_lookup import lookup_vendor
 
 logger = logging.getLogger(__name__)
 redis_client = redis.from_url(REDIS_URL)
@@ -114,14 +116,12 @@ def register_sensor_routes(app):
                 ).first()
                 if device:
                     device.update_time = datetime.now()
-                    # Update random MAC flag if changed
                     if is_random != device.is_random_mac:
                         device.is_random_mac = is_random
                     signal = p.get('signal_strength')
                     if signal is not None:
                         device.last_signal_strength = signal
                 else:
-                    # --- NEW DEVICE DETECTED ---
                     is_new_device = True
                     device = Device(
                         mac_address=mac_address,
@@ -165,69 +165,40 @@ def register_sensor_routes(app):
                         DeviceWifi.wifi_id == wifi.id,
                     ).first()
                     if not existing:
-                        assoc = DeviceWifi(device_id=device.id, wifi_id=wifi.id)
-                        session.add(assoc)
+                        session.add(DeviceWifi(device_id=device.id, wifi_id=wifi.id))
 
-                # --- Stranger Detection + Clustering ---
-                if is_new_device and not device.is_known:
-                    signal = p.get('signal_strength')
-                    is_random = device.is_random_mac
+                # --- 随机 MAC 聚类（保留原有逻辑，为评分提供 is_clustered / cluster_label）---
+                cluster_id = None
+                cluster_label = None
+                if device.is_random_mac:
+                    cluster_id = process_random_mac_device(
+                        mac_address, ssid, sig, device
+                    )
+                    if cluster_id:
+                        session.flush()
+                        cluster = session.query(DeviceCluster).get(cluster_id)
+                        if cluster:
+                            cluster_label = cluster.label
 
-                    # For random MAC devices: try clustering
-                    cluster_id = None
-                    cluster_label = None
-                    if is_random:
-                        cluster_id = process_random_mac_device(
-                            mac_address, ssid, signal, device
-                        )
-                        if cluster_id:
-                            session.flush()
-                            cluster = session.query(DeviceCluster).get(cluster_id)
-                            if cluster:
-                                cluster_label = cluster.label
-
-                    alert = {
-                        'mac_address': mac_address,
-                        'ssid': ssid,
-                        'signal_strength': signal,
-                        'channel': p.get('channel'),
-                        'is_random_mac': is_random,
-                        'cluster_id': cluster_id,
-                        'cluster_label': cluster_label,
-                        'timestamp': datetime.now().isoformat(),
-                    }
-
-                    # Smart alert: different priorities for random vs real MAC
-                    if is_random:
-                        if cluster_id:
-                            logger.info(
-                                f"Random MAC clustered: {mac_address} -> {cluster_label} "
-                                f"(signal={signal}dBm)"
-                            )
-                            alert['alert_level'] = 'low'
-                            alert['message'] = f'🎲 随机MAC设备（已关联到 {cluster_label}）'
-                        else:
-                            logger.info(
-                                f"New random MAC (unclustered): {mac_address} "
-                                f"(signal={signal}dBm)"
-                            )
-                            alert['alert_level'] = 'medium'
-                            alert['message'] = f'🎲 新随机MAC设备 — 可能是手机'
-                    else:
-                        logger.info(
-                            f"Stranger with REAL MAC: {mac_address} "
-                            f"(signal={signal}dBm) — HIGH PRIORITY"
-                        )
-                        alert['alert_level'] = 'high'
-                        alert['message'] = f'🚨 真实MAC陌生人设备'
-
-                    stranger_alerts.append(alert)
+                # --- 统一陌生人检测（驻留白名单 / 风险评分 / 消失后再告警 / 持久化）---
+                vendor = lookup_vendor(mac_address[:8].upper()) if mac_address else ""
+                alert_payload = detect_stranger(
+                    session, device, mac_address, ssid, sig,
+                    is_random=device.is_random_mac, is_new_device=is_new_device,
+                    is_clustered=bool(cluster_id), cluster_label=cluster_label,
+                    vendor=vendor, device_type="wifi",
+                )
+                if alert_payload:
+                    alert_payload['channel'] = p.get('channel')
+                    alert_payload['cluster_id'] = cluster_id
+                    alert_payload['cluster_label'] = cluster_label
+                    stranger_alerts.append(alert_payload)
 
                 try:
                     redis_client.publish('devices', json.dumps({
                         'mac_address': mac_address,
                         'ssid': ssid,
-                        'signal_strength': p.get('signal_strength'),
+                        'signal_strength': sig,
                         'channel': p.get('channel'),
                     }))
                 except Exception as e:
