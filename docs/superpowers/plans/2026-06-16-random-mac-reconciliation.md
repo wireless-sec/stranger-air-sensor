@@ -568,8 +568,8 @@ def test_ie_exact_match_dominates_similarity():
 
 
 def test_no_ie_match_caps_similarity_below_ie_weight():
-    a = {"ie_fingerprint": "abc123", "ssid_set": {"x"}, "last_seq": 1000, "last_signal": -60}
-    b = {"ie_fingerprint": "zzzzzz", "ssid_set": {"x"}, "last_seq": 1005, "last_signal": -58}
+    a = {"ie_fingerprint": "abc123", "ssid_set": {"x"}, "last_seq": 1005, "last_signal": -60}
+    b = {"ie_fingerprint": "zzzzzz", "ssid_set": {"x"}, "last_seq": 1000, "last_signal": -58}
     score = compute_similarity(a, b)
     # IE=0；seq≈0.8*0.25=0.2；ssid=1*0.15=0.15；sig≈(1-2/30)*0.1≈0.093 → ~0.44
     assert 0.3 < score < 0.5
