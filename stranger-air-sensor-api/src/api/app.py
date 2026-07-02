@@ -4,6 +4,7 @@ from flask import Flask
 from flask_cors import CORS
 from flask_socketio import SocketIO
 
+from src.api.alert_routes import register_alert_routes
 from src.api.ble_routes import register_ble_routes
 from src.api.cellular_routes import register_cellular_routes
 from src.api.routes import register_routes
@@ -20,6 +21,7 @@ register_sensor_routes(app)
 register_ble_routes(app)
 register_cellular_routes(app)
 register_sensor_mgmt_routes(app)
+register_alert_routes(app)
 register_socketio(socketio)
 
 if __name__ == '__main__':

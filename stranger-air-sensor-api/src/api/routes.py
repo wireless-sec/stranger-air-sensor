@@ -9,7 +9,7 @@ from sqlalchemy import desc, func, text
 
 from src.config import REDIS_URL
 from src.db.device_database import get_session
-from src.models import Device, Wifi, BeaconPackage, DeviceWifi, BLEDevice, DeviceCluster, CellTower, Sensor, SignalReading
+from src.models import Device, Wifi, BeaconPackage, DeviceWifi, BLEDevice, DeviceCluster, CellTower, Sensor, SignalReading, StrangerAlert
 from src.services.triangulation import estimate_device_position
 from src.services.oui_lookup import lookup_vendor
 
@@ -447,6 +447,9 @@ def register_routes(app):
                 'cell_tower_count': session.query(func.count(CellTower.id)).scalar(),
                 'sensor_count': session.query(func.count(Sensor.id)).filter(Sensor.is_active == True, Sensor.pos_x != None).scalar(),
                 'today_new_count': session.query(func.count(Device.id)).filter(Device.create_time >= datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)).scalar(),
+                'unresolved_alert_count': session.query(func.count(StrangerAlert.id)).filter(
+                    StrangerAlert.is_resolved == False  # noqa: E712
+                ).scalar(),
             })
         finally:
             session.close()
