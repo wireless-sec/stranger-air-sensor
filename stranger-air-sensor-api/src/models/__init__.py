@@ -10,10 +10,11 @@ from src.models.device_cluster import DeviceCluster
 from src.models.device_wifi import DeviceWifi
 from src.models.sensor import Sensor
 from src.models.signal_reading import SignalReading
+from src.models.stranger_alert import StrangerAlert
 from src.models.wifi import Wifi
 
 __all__ = [
     "Base", "TimestampMixin", "BeaconPackage", "BLEDevice",
     "CellTower", "Device", "DeviceCluster", "DeviceWifi",
-    "Sensor", "SignalReading", "Wifi",
+    "Sensor", "SignalReading", "StrangerAlert", "Wifi",
 ]
