@@ -16,7 +16,7 @@ import 'dayjs/locale/zh-cn';
 dayjs.extend(relativeTime);
 dayjs.locale('zh-cn');
 
-const { Text, Paragraph } = Typography;
+const { Text } = Typography;
 
 function getDistanceTag(rssi: number | null) {
   if (rssi === null) return <Tag style={{ fontSize: 10 }}>—</Tag>;

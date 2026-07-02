@@ -10,6 +10,9 @@ export interface Device {
   is_online: boolean;
   wifi_count: number;
   duration_seconds: number;
+  seen_count: number;
+  seen_days: number;
+  is_auto_whitelisted: boolean;
   first_seen: string | null;
   last_seen: string | null;
   create_time: string | null;
@@ -55,6 +58,7 @@ export interface Stats {
   cell_tower_count: number;
   sensor_count: number;
   today_new_count: number;
+  unresolved_alert_count: number;
 }
 
 export interface TimelineEvent {
@@ -188,4 +192,20 @@ export interface Analytics {
     distinct_bssids: number;
     total_beacons: number;
   };
+}
+
+export interface StrangerAlert {
+  id: number;
+  device_type: 'wifi' | 'ble' | 'cellular';
+  device_mac: string | null;
+  alert_level: 'low' | 'medium' | 'high';
+  risk_score: number;
+  message: string | null;
+  ssid: string | null;
+  signal_strength: number | null;
+  cluster_id: number | null;
+  is_resolved: boolean;
+  resolved_at: string | null;
+  create_time: string | null;
+  update_time: string | null;
 }

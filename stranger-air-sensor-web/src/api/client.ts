@@ -1,4 +1,4 @@
-import type { Device, Wifi, BeaconPackage, Association, Stats, TimelineEvent, DeviceDetail, BLEDevice, DeviceCluster, DeviceClusterDetail, RadarDevice, CellTower, Sensor, Analytics } from '../types';
+import type { Device, Wifi, BeaconPackage, Association, Stats, TimelineEvent, DeviceDetail, BLEDevice, DeviceCluster, DeviceClusterDetail, RadarDevice, CellTower, Sensor, Analytics, StrangerAlert } from '../types';
 
 const BASE_URL = import.meta.env.VITE_API_URL || '';
 
@@ -71,4 +71,18 @@ export const api = {
     postJSON<{ deleted: boolean }>(`/api/sensors/${id}`),
   // Analytics
   analytics: () => fetchJSON<Analytics>('/api/analytics'),
+
+  // Alerts
+  alerts: (params: { level?: string; device_type?: string; resolved?: string; limit?: number } = {}) => {
+    const q = new URLSearchParams();
+    if (params.level) q.set('level', params.level);
+    if (params.device_type) q.set('device_type', params.device_type);
+    if (params.resolved !== undefined) q.set('resolved', params.resolved);
+    if (params.limit) q.set('limit', String(params.limit));
+    return fetchJSON<StrangerAlert[]>(`/api/alerts?${q.toString()}`);
+  },
+  resolveAlert: (id: number) =>
+    postJSON<{ id: number; is_resolved: boolean }>(`/api/alerts/${id}/resolve`),
+  resolveAllAlerts: () =>
+    postJSON<{ updated: number }>('/api/alerts/resolve-all'),
 };

@@ -1,5 +1,5 @@
 import { ConfigProvider, theme, Layout, Menu } from 'antd';
-import { DashboardOutlined, RadarChartOutlined, FieldTimeOutlined, LaptopOutlined, ApiOutlined, GlobalOutlined } from '@ant-design/icons';
+import { DashboardOutlined, RadarChartOutlined, FieldTimeOutlined, LaptopOutlined, ApiOutlined, GlobalOutlined, WarningOutlined } from '@ant-design/icons';
 import { BrowserRouter, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import Dashboard from './pages/Dashboard';
 import Timeline from './pages/Timeline';
@@ -8,6 +8,7 @@ import DeviceDetail from './pages/DeviceDetail';
 import BLEDevices from './pages/BLEDevices';
 import Radar from './pages/Radar';
 import CellTowers from './pages/CellTowers';
+import Alerts from './pages/Alerts';
 import './styles/theme.css';
 
 const { Sider, Content } = Layout;
@@ -17,6 +18,7 @@ function AppLayout() {
   const location = useLocation();
   const selectedKey = location.pathname.startsWith('/devices') ? '/devices' :
                       location.pathname.startsWith('/ble') ? '/ble' :
+                      location.pathname.startsWith('/alerts') ? '/alerts' :
                       location.pathname;
 
   return (
@@ -38,6 +40,7 @@ function AppLayout() {
           selectedKeys={[selectedKey]}
           items={[
             { key: '/', icon: <DashboardOutlined />, label: '仪表盘' },
+            { key: '/alerts', icon: <WarningOutlined />, label: '告警' },
             { key: '/radar', icon: <RadarChartOutlined />, label: '设备雷达' },
             { key: '/devices', icon: <LaptopOutlined />, label: 'WiFi 设备' },
             { key: '/ble', icon: <ApiOutlined />, label: 'BLE 设备' },
@@ -52,6 +55,7 @@ function AppLayout() {
         <Content style={{ overflow: 'auto', height: '100vh' }}>
           <Routes>
             <Route path="/" element={<Dashboard />} />
+            <Route path="/alerts" element={<Alerts />} />
             <Route path="/radar" element={<Radar />} />
             <Route path="/devices" element={<Devices />} />
             <Route path="/devices/:id" element={<DeviceDetail />} />
