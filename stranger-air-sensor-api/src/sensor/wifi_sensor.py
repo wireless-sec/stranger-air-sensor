@@ -211,6 +211,13 @@ def _is_random_mac(mac_address: str) -> bool:
         return False
 
 
+# 对抗随机化的稳定特征抽取（IE 指纹 / 序列号 / 精细随机判定）
+from src.sensor.mac_features import (
+    extract_probe_features, ie_signature_hash, refine_random_mac,
+    vendor_ouis_from_ies,
+)
+
+
 def parse_probe(packet) -> Optional[Dict]:
     """Parse a Probe Request frame into a dict for upload."""
     try:
@@ -219,12 +226,19 @@ def parse_probe(packet) -> Optional[Dict]:
             return None
         ssid = get_ssid(packet)
         meta = extract_radiotap_info(packet)
+        feats = extract_probe_features(packet)
+        is_random, rand_conf = refine_random_mac(mac_address)
         return {
             "mac_address": mac_address,
             "ssid": ssid,
             "signal_strength": meta["signal_strength"],
             "channel": meta["channel"],
-            "is_random_mac": _is_random_mac(mac_address),
+            "is_random_mac": is_random,
+            "randomization_confidence": rand_conf,
+            # 对抗随机化的稳定指纹（仅当 IE 存在时非空）
+            "ie_fingerprint": ie_signature_hash(feats["ie_items"]) if feats["ie_items"] else None,
+            "vendor_ouis": vendor_ouis_from_ies(feats["ie_items"]),
+            "sequence_number": feats["sequence_number"],
         }
     except Exception as e:
         logger.debug(f"Failed to parse probe: {e}")
@@ -261,10 +275,15 @@ def _dedup_beacons(beacons: List[Dict]) -> List[Dict]:
 
 
 def _dedup_probes(probes: List[Dict]) -> List[Dict]:
-    """Deduplicate probes by mac_address, keeping the latest."""
+    """
+    按 (mac_address, ssid) 去重，保留最新。
+    旧实现只按 mac 去重，会丢掉同一 MAC 探测多个 SSID 的帧，
+    直接削弱下游 SSID 指纹聚类。改为 (mac, ssid) 后保留 SSID 多样性。
+    """
     seen = {}
     for p in probes:
-        seen[p.get("mac_address")] = p
+        key = (p.get("mac_address"), p.get("ssid"))
+        seen[key] = p
     return list(seen.values())
 
 
