@@ -116,6 +116,11 @@ export interface DeviceCluster {
   id: number;
   label: string;
   ssid_fingerprint: string;
+  ie_fingerprint: string | null;
+  vendor_guess: string | null;
+  confidence: number;
+  is_known: boolean;
+  rotation_count: number;
   signal_min: number | null;
   signal_max: number | null;
   is_confirmed: boolean;

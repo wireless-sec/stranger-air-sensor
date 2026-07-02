@@ -51,6 +51,8 @@ export const api = {
     postJSON<{ id: number; is_confirmed: boolean }>(`/api/clusters/${id}/confirm`),
   mergeCluster: (targetId: number, sourceId: number) =>
     postJSON<{ merged: boolean; target_id: number }>(`/api/clusters/${targetId}/merge`, { source_cluster_id: sourceId }),
+  markClusterKnown: (id: number) =>
+    postJSON<{ id: number; is_known: boolean; members_marked: number }>(`/api/clusters/${id}/mark-known`),
 
   // Radar
   radar: () => fetchJSON<RadarDevice[]>('/api/radar'),

@@ -1,4 +1,4 @@
-import { Table, Tag, Input, Segmented, Card, Row, Col, Statistic, Button, Tooltip, message, Space } from 'antd';
+import { Table, Tag, Input, Segmented, Card, Row, Col, Statistic, Button, Tooltip, message, Space, Collapse } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -8,7 +8,7 @@ import {
   SafetyCertificateOutlined,
 } from '@ant-design/icons';
 import { api } from '../api/client';
-import type { Device } from '../types';
+import type { Device, DeviceCluster } from '../types';
 import dayjs from 'dayjs';
 import duration from 'dayjs/plugin/duration';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -33,6 +33,7 @@ type FilterMode = 'all' | 'online' | 'offline' | 'strangers' | 'known' | 'random
 
 export default function DevicesPage() {
   const [devices, setDevices] = useState<Device[]>([]);
+  const [clusters, setClusters] = useState<DeviceCluster[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<FilterMode>('all');
@@ -43,11 +44,27 @@ export default function DevicesPage() {
     api.devices(500).then(setDevices).catch(() => {}).finally(() => setLoading(false));
   }, []);
 
+  const fetchClusters = useCallback(() => {
+    api.clusters().then(setClusters).catch(() => {});
+  }, []);
+
   useEffect(() => {
     fetchDevices();
+    fetchClusters();
     const timer = setInterval(fetchDevices, 15000);
     return () => clearInterval(timer);
-  }, [fetchDevices]);
+  }, [fetchDevices, fetchClusters]);
+
+  const handleMarkClusterKnown = useCallback(async (id: number) => {
+    try {
+      await api.markClusterKnown(id);
+      message.success('聚类已标记为已知，成员 MAC 已传播');
+      fetchDevices();
+      fetchClusters();
+    } catch {
+      message.error('标记失败');
+    }
+  }, [fetchDevices, fetchClusters]);
 
   const onlineDevices = useMemo(() => devices.filter(d => d.is_online), [devices]);
   const offlineDevices = useMemo(() => devices.filter(d => !d.is_online), [devices]);
@@ -317,6 +334,60 @@ export default function DevicesPage() {
           </Card>
         </Col>
       </Row>
+
+      {clusters.length > 0 && (
+        <Collapse
+          size="small"
+          style={{ marginBottom: 16 }}
+          items={[{
+            key: 'clusters',
+            label: <span style={{ fontSize: 12, letterSpacing: 0.5 }}>虚拟设备聚类 / VIRTUAL DEVICE CLUSTERS（{clusters.length}）</span>,
+            children: (
+              <Table<DeviceCluster>
+                rowKey="id"
+                dataSource={clusters}
+                pagination={false}
+                size="small"
+                columns={[
+                  { title: '标签', dataIndex: 'label', ellipsis: true },
+                  {
+                    title: '置信度', dataIndex: 'confidence', width: 100,
+                    render: (v: number) => (
+                      <Tag color={v >= 0.8 ? 'green' : v >= 0.6 ? 'blue' : 'orange'} style={{ fontSize: 10 }}>
+                        {(v * 100).toFixed(0)}%
+                      </Tag>
+                    ),
+                  },
+                  {
+                    title: '轮换', dataIndex: 'rotation_count', width: 70,
+                    render: (v: number) => <Tag style={{ fontSize: 10 }}>{v} 次</Tag>,
+                  },
+                  {
+                    title: '厂商', dataIndex: 'vendor_guess', width: 110,
+                    render: (v: string | null) => v ? <Tag color="purple" style={{ fontSize: 10 }}>{v}</Tag> : '-',
+                  },
+                  {
+                    title: 'IE 指纹', dataIndex: 'ie_fingerprint', width: 130,
+                    render: (v: string | null) => v
+                      ? <span style={{ fontFamily: 'var(--cyber-mono)', fontSize: 10 }}>{v}</span>
+                      : <span style={{ color: 'var(--cyber-text-dim)' }}>-</span>,
+                  },
+                  { title: '成员', dataIndex: 'member_count', width: 60 },
+                  {
+                    title: '', key: 'action', width: 110,
+                    render: (_, c) => !c.is_known ? (
+                      <Button size="small" type="link" style={{ fontSize: 11, color: '#52c41a' }}
+                        onClick={() => handleMarkClusterKnown(c.id)}>
+                        标记已知
+                      </Button>
+                    ) : <Tag color="green" style={{ fontSize: 10 }}>已知</Tag>,
+                  },
+                ]}
+              />
+            ),
+          }]}
+        />
+      )}
 
       <div style={{ marginBottom: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <Input
