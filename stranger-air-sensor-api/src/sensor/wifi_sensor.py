@@ -39,6 +39,8 @@ CHANNELS = [int(c) for c in os.environ.get("SENSOR_CHANNELS", "1,6,11").split(",
 HOP_INTERVAL = int(os.environ.get("SENSOR_HOP_INTERVAL", "3"))
 LOG_LEVEL = os.environ.get("SENSOR_LOG_LEVEL", "INFO")
 SENSOR_ID = os.environ.get("SENSOR_ID", "default")
+SENSOR_CAPABILITIES = os.environ.get("SENSOR_CAPABILITIES", "wifi_monitor")
+SENSOR_VERSION = os.environ.get("SENSOR_VERSION", "1.0.0")
 
 logging.basicConfig(
     level=getattr(logging, LOG_LEVEL, logging.INFO),
@@ -340,6 +342,22 @@ def upload_data():
                 _probe_buffer.extend(probes)
 
 
+def send_heartbeat():
+    """向 API 上报心跳与能力，供传感器管理页判定在线/能力就绪。"""
+    try:
+        requests.post(
+            f"{API_BASE_URL}/api/sensor/heartbeat",
+            json={
+                "sensor_id": SENSOR_ID,
+                "capabilities": SENSOR_CAPABILITIES.split(","),
+                "version": SENSOR_VERSION,
+            },
+            timeout=5,
+        )
+    except requests.RequestException as e:
+        logger.debug(f"Heartbeat failed: {e}")
+
+
 # ---------------------------------------------------------------------------
 # Main loop
 # ---------------------------------------------------------------------------
@@ -372,6 +390,7 @@ def main():
             )
 
             upload_data()
+            send_heartbeat()
 
     except KeyboardInterrupt:
         logger.info("Interrupted, shutting down...")

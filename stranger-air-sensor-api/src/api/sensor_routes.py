@@ -12,7 +12,7 @@ from sqlalchemy import desc
 
 from src.config import REDIS_URL
 from src.db.device_database import get_session
-from src.models import Device, Wifi, BeaconPackage, DeviceWifi, DeviceCluster, SignalReading
+from src.models import Device, Wifi, BeaconPackage, DeviceWifi, DeviceCluster, SignalReading, Sensor
 from src.services.mac_reconciliation_service import reconcile_random_mac
 from src.services.stranger_detection_service import detect_stranger
 from src.services.oui_lookup import lookup_vendor
@@ -227,6 +227,43 @@ def register_sensor_routes(app):
         except Exception as e:
             session.rollback()
             logger.error(f"Upload probes failed: {e}")
+            return jsonify({'error': str(e)}), 500
+        finally:
+            session.close()
+
+    @app.route('/api/sensor/heartbeat', methods=['POST'])
+    def sensor_heartbeat():
+        """传感器心跳：upsert 能力/版本/心跳时间。未注册则自动注册。"""
+        data = request.get_json()
+        if not data or 'sensor_id' not in data:
+            return jsonify({'error': 'Missing sensor_id'}), 400
+
+        sensor_id = data['sensor_id']
+        caps = data.get('capabilities', [])
+        version = data.get('version')
+
+        session = next(get_session())
+        try:
+            sensor = session.query(Sensor).filter(Sensor.sensor_id == sensor_id).first()
+            if sensor:
+                sensor.last_heartbeat_at = datetime.now()
+                sensor.version = version or sensor.version
+                if caps:
+                    sensor.capabilities = json.dumps(caps)
+            else:
+                sensor = Sensor(
+                    sensor_id=sensor_id,
+                    capabilities=json.dumps(caps),
+                    version=version,
+                    last_heartbeat_at=datetime.now(),
+                    is_active=True,
+                )
+                session.add(sensor)
+            session.commit()
+            return jsonify({'ok': True, 'sensor_id': sensor_id})
+        except Exception as e:
+            session.rollback()
+            logger.error(f"Heartbeat failed: {e}")
             return jsonify({'error': str(e)}), 500
         finally:
             session.close()
