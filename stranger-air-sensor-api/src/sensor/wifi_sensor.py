@@ -39,8 +39,20 @@ CHANNELS = [int(c) for c in os.environ.get("SENSOR_CHANNELS", "1,6,11").split(",
 HOP_INTERVAL = int(os.environ.get("SENSOR_HOP_INTERVAL", "3"))
 LOG_LEVEL = os.environ.get("SENSOR_LOG_LEVEL", "INFO")
 SENSOR_ID = os.environ.get("SENSOR_ID", "default")
+SENSOR_NAME = os.environ.get("SENSOR_NAME")
+# 该 agent 在平面图上的坐标（米）—— 三点定位的关键
+SENSOR_POS_X = os.environ.get("SENSOR_POS_X")
+SENSOR_POS_Y = os.environ.get("SENSOR_POS_Y")
 SENSOR_CAPABILITIES = os.environ.get("SENSOR_CAPABILITIES", "wifi_monitor")
 SENSOR_VERSION = os.environ.get("SENSOR_VERSION", "1.0.0")
+
+
+def _pos(name):
+    """把环境变量解析为 float 或 None。"""
+    try:
+        return float(os.environ.get(name)) if os.environ.get(name) not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
 
 logging.basicConfig(
     level=getattr(logging, LOG_LEVEL, logging.INFO),
@@ -343,12 +355,15 @@ def upload_data():
 
 
 def send_heartbeat():
-    """向 API 上报心跳与能力，供传感器管理页判定在线/能力就绪。"""
+    """向 API 上报心跳与能力/位置，供传感器管理页判定在线与三点定位。"""
     try:
         requests.post(
             f"{API_BASE_URL}/api/sensor/heartbeat",
             json={
                 "sensor_id": SENSOR_ID,
+                "name": SENSOR_NAME,
+                "pos_x": _pos("SENSOR_POS_X"),
+                "pos_y": _pos("SENSOR_POS_Y"),
                 "capabilities": SENSOR_CAPABILITIES.split(","),
                 "version": SENSOR_VERSION,
             },
@@ -366,6 +381,8 @@ def main():
     logger.info(f"API: {API_BASE_URL}")
     logger.info(f"PHY: {WIFI_PHY}, Monitor: {MONITOR_IFACE}")
     logger.info(f"Channels: {CHANNELS}, Hop interval: {HOP_INTERVAL}s")
+    logger.info(f"Position: ({_pos('SENSOR_POS_X')}, {_pos('SENSOR_POS_Y')})  "
+                f"Capabilities: {SENSOR_CAPABILITIES}")
 
     if not setup_monitor_mode():
         logger.error("Failed to setup monitor mode, exiting")
