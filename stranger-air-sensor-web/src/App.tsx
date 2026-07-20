@@ -1,5 +1,5 @@
 import { ConfigProvider, theme, Layout, Menu } from 'antd';
-import { DashboardOutlined, RadarChartOutlined, FieldTimeOutlined, LaptopOutlined, ApiOutlined, GlobalOutlined, WarningOutlined } from '@ant-design/icons';
+import { DashboardOutlined, RadarChartOutlined, FieldTimeOutlined, LaptopOutlined, ApiOutlined, GlobalOutlined, WarningOutlined, SettingOutlined } from '@ant-design/icons';
 import { BrowserRouter, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import Dashboard from './pages/Dashboard';
 import Timeline from './pages/Timeline';
@@ -9,6 +9,7 @@ import BLEDevices from './pages/BLEDevices';
 import Radar from './pages/Radar';
 import CellTowers from './pages/CellTowers';
 import Alerts from './pages/Alerts';
+import SensorManagement from './pages/SensorManagement';
 import './styles/theme.css';
 
 const { Sider, Content } = Layout;
@@ -19,6 +20,7 @@ function AppLayout() {
   const selectedKey = location.pathname.startsWith('/devices') ? '/devices' :
                       location.pathname.startsWith('/ble') ? '/ble' :
                       location.pathname.startsWith('/alerts') ? '/alerts' :
+                      location.pathname.startsWith('/sensors') ? '/sensors' :
                       location.pathname;
 
   return (
@@ -46,6 +48,10 @@ function AppLayout() {
             { key: '/ble', icon: <ApiOutlined />, label: 'BLE 设备' },
             { key: '/cellular', icon: <GlobalOutlined />, label: '蜂窝基站' },
             { key: '/timeline', icon: <FieldTimeOutlined />, label: '时间线' },
+            { type: 'divider' as const },
+            { key: 'sysmgmt', icon: <SettingOutlined />, label: '系统管理', children: [
+              { key: '/sensors', icon: <ApiOutlined />, label: '传感器管理' },
+            ] },
           ]}
           onClick={({ key }) => navigate(key)}
           style={{ marginTop: 8 }}
@@ -62,6 +68,7 @@ function AppLayout() {
             <Route path="/ble" element={<BLEDevices />} />
             <Route path="/cellular" element={<CellTowers />} />
             <Route path="/timeline" element={<Timeline />} />
+            <Route path="/sensors" element={<SensorManagement />} />
           </Routes>
         </Content>
       </Layout>
