@@ -233,7 +233,7 @@ def register_sensor_routes(app):
 
     @app.route('/api/sensor/heartbeat', methods=['POST'])
     def sensor_heartbeat():
-        """传感器心跳：upsert 能力/版本/心跳时间。未注册则自动注册。"""
+        """传感器心跳：upsert 能力/版本/心跳时间/位置/名称。未注册则自动注册。"""
         data = request.get_json()
         if not data or 'sensor_id' not in data:
             return jsonify({'error': 'Missing sensor_id'}), 400
@@ -241,6 +241,10 @@ def register_sensor_routes(app):
         sensor_id = data['sensor_id']
         caps = data.get('capabilities', [])
         version = data.get('version')
+        # v-agent: 位置与名称（多节点三点定位的关键）
+        pos_x = data.get('pos_x')
+        pos_y = data.get('pos_y')
+        name = data.get('name')
 
         session = next(get_session())
         try:
@@ -250,17 +254,32 @@ def register_sensor_routes(app):
                 sensor.version = version or sensor.version
                 if caps:
                     sensor.capabilities = json.dumps(caps)
+                # 位置/名称：仅当心跳携带时刷新（允许后续修改）
+                if pos_x is not None:
+                    sensor.pos_x = pos_x
+                if pos_y is not None:
+                    sensor.pos_y = pos_y
+                if name:
+                    sensor.name = name
             else:
                 sensor = Sensor(
                     sensor_id=sensor_id,
-                    capabilities=json.dumps(caps),
+                    name=name,
+                    pos_x=pos_x,
+                    pos_y=pos_y,
+                    capabilities=json.dumps(caps) if caps else "[]",
                     version=version,
                     last_heartbeat_at=datetime.now(),
                     is_active=True,
                 )
                 session.add(sensor)
             session.commit()
-            return jsonify({'ok': True, 'sensor_id': sensor_id})
+            return jsonify({
+                'ok': True,
+                'sensor_id': sensor_id,
+                'pos_x': sensor.pos_x,
+                'pos_y': sensor.pos_y,
+            })
         except Exception as e:
             session.rollback()
             logger.error(f"Heartbeat failed: {e}")

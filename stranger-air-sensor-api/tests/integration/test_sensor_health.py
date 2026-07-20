@@ -59,3 +59,30 @@ def test_capabilities_endpoint_reports_ready_count(client, sqlite_session, monke
     assert by_key["wifi_monitor"]["ready_count"] == 2
     assert by_key["ble_scan"]["ready_count"] == 1
     assert by_key["cellular"]["ready_count"] == 0
+
+
+def test_heartbeat_registers_position(client, sqlite_session, monkeypatch):
+    _patch_session(monkeypatch, sqlite_session)
+    res = client.post("/api/sensor/heartbeat", json={
+        "sensor_id": "livingroom",
+        "name": "客厅节点",
+        "pos_x": 1.5,
+        "pos_y": 2.0,
+        "capabilities": ["wifi_monitor"],
+    })
+    assert res.status_code == 200
+    body = res.get_json()
+    assert body["pos_x"] == 1.5
+    assert body["pos_y"] == 2.0
+    lst = client.get("/api/sensors").get_json()
+    s = next(x for x in lst if x["sensor_id"] == "livingroom")
+    assert s["pos_x"] == 1.5 and s["pos_y"] == 2.0 and s["name"] == "客厅节点"
+
+
+def test_heartbeat_updates_position(client, sqlite_session, monkeypatch):
+    _patch_session(monkeypatch, sqlite_session)
+    client.post("/api/sensor/heartbeat", json={"sensor_id": "n", "pos_x": 0.0, "pos_y": 0.0})
+    client.post("/api/sensor/heartbeat", json={"sensor_id": "n", "pos_x": 3.3, "pos_y": 4.4})
+    lst = client.get("/api/sensors").get_json()
+    s = next(x for x in lst if x["sensor_id"] == "n")
+    assert s["pos_x"] == 3.3 and s["pos_y"] == 4.4
