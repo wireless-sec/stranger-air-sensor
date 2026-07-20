@@ -175,8 +175,22 @@ export interface Sensor {
   pos_x: number | null;
   pos_y: number | null;
   is_active: boolean;
+  capabilities: string[];
+  version: string | null;
+  last_heartbeat_at: string | null;
+  heartbeat_timeout_sec: number;
+  health: 'active' | 'stale' | 'offline' | 'unknown';
   create_time: string | null;
   update_time: string | null;
+}
+
+/** 探测系统所需的传感器能力清单条目 */
+export interface SensorCapability {
+  key: string;
+  label: string;
+  desc: string;
+  ready_count: number;
+  ready_sensors: string[];
 }
 
 export interface Analytics {
