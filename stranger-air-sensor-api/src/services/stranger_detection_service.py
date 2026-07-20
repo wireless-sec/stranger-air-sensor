@@ -94,21 +94,56 @@ def _vendor_score(vendor: str) -> int:
     return 6 if any(k in v for k in PHONE_VENDOR_KEYWORDS) else 0
 
 
+def _dwell_window_score(dwell_seconds: Optional[float]) -> int:
+    """
+    驻留时长窗口分：刚出现（短驻留）更像陌生人在路过。
+    第一档：≤2 分钟（典型访客路过）→ +15
+    第二档：≤10 分钟 → +8
+    第三档：≤1 小时 → +3
+    长驻留（>1 小时常驻设备）→ 0（更可能是常驻，交给驻留白名单处理）
+    """
+    if dwell_seconds is None:
+        return 0
+    if dwell_seconds <= 120:
+        return 15
+    if dwell_seconds <= 600:
+        return 8
+    if dwell_seconds <= 3600:
+        return 3
+    return 0
+
+
+def _recurrence_score(recurrence_count: int) -> int:
+    """
+    复发节奏分：非已知设备多次来访（跨多个告警冷却周期仍反复出现）更可疑。
+    recurrence_count = 历史累计触发告警的次数。
+    """
+    if recurrence_count >= 3:
+        return 12
+    if recurrence_count == 2:
+        return 6
+    return 0
+
+
 def compute_risk_score(is_random: bool,
                        signal_strength: Optional[int],
                        seen_days: int,
                        now: datetime,
                        is_clustered: bool = False,
-                       vendor: str = "") -> int:
-    """计算 0-100 的复合风险分。"""
+                       vendor: str = "",
+                       dwell_seconds: Optional[float] = None,
+                       recurrence_count: int = 0) -> int:
+    """计算 0-100 的复合风险分。v3 新增驻留窗口 + 复发节奏。"""
     score = 0
-    score += 12 if is_random else 35          # MAC 类型：真实 MAC 更具识别性 / 更可疑
+    score += 12 if is_random else 35          # MAC 类型
     score += _novelty_score(seen_days)         # 新颖度
     score += _proximity_score(signal_strength) # 接近度
     score += _time_of_day_score(now)           # 时段
     score += _vendor_score(vendor)             # 厂商
     if is_clustered:
         score -= 8                             # 已聚类的随机 MAC 新颖度更低
+    score += _dwell_window_score(dwell_seconds)   # v3: 短驻留加分
+    score += _recurrence_score(recurrence_count)   # v3: 反复来访加分
     return max(0, min(100, score))
 
 
@@ -175,12 +210,9 @@ def detect_stranger(session: Session, device: Device, mac_address: str,
     """
     对一次设备观测做统一陌生人判定。返回告警 payload（需 publish）或 None（不发告警）。
 
-    流程：
-    1. 更新驻留统计
-    2. 满足驻留启发式 → 自动白名单，不发告警
-    3. 已知设备 → 不发告警
-    4. 算风险分与等级；upsert 持久告警
-    5. 仅当“首次出现”或“冷却期已过”才返回 payload 触发推送，并更新 last_alerted_at
+    v3 改进：
+    - 计算该 MAC 自 first_seen 以来的驻留时长 dwell_seconds，传入评分（短驻留加分）
+    - 复发节奏：基于该设备历史已触发告警的次数（由 StrangerAlert 表统计）加分
     """
     if now is None:
         now = datetime.now()
@@ -199,9 +231,22 @@ def detect_stranger(session: Session, device: Device, mac_address: str,
     if device.is_known:
         return None
 
+    # v3: 驻留时长（秒）—— 从首次出现到当前
+    dwell_seconds: Optional[float] = None
+    if device.create_time is not None:
+        dwell_seconds = (now - device.create_time).total_seconds()
+
+    # v3: 复发次数 —— 该设备历史累计未处理/已处理告警数
+    recurrence_count = session.query(StrangerAlert).filter(
+        StrangerAlert.device_mac == mac_address
+    ).count()
+
     # 4. 风险评分 + 持久化
-    score = compute_risk_score(is_random, signal_strength, device.seen_days or 0,
-                               now, is_clustered=is_clustered, vendor=vendor)
+    score = compute_risk_score(
+        is_random, signal_strength, device.seen_days or 0,
+        now, is_clustered=is_clustered, vendor=vendor,
+        dwell_seconds=dwell_seconds, recurrence_count=recurrence_count,
+    )
     level = score_to_level(score)
     message = level_message(level, mac_address, score, is_random, cluster_label)
     record_stranger_alert(
