@@ -38,6 +38,17 @@ API_BASE_URL = os.environ.get("SENSOR_API_URL", "http://localhost:48297")
 SCAN_TIMEOUT = int(os.environ.get("BLE_SCAN_TIMEOUT", "10"))
 SCAN_INTERVAL = int(os.environ.get("BLE_SCAN_INTERVAL", "5"))
 LOG_LEVEL = os.environ.get("BLE_LOG_LEVEL", "INFO")
+SENSOR_ID = os.environ.get("SENSOR_ID", "default")
+SENSOR_NAME = os.environ.get("SENSOR_NAME")
+SENSOR_CAPABILITIES = os.environ.get("SENSOR_CAPABILITIES", "ble_scan")
+SENSOR_VERSION = os.environ.get("SENSOR_VERSION", "1.0.0")
+
+
+def _pos(name):
+    try:
+        return float(os.environ.get(name)) if os.environ.get(name) not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
 
 logging.basicConfig(
     level=getattr(logging, LOG_LEVEL, logging.INFO),

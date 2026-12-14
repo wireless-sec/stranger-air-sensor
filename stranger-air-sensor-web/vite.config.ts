@@ -7,5 +7,15 @@ export default defineConfig({
   server: {
     port: 48298,
     host: true,
+    proxy: {
+      '/api': {
+        target: 'http://localhost:48297',
+        changeOrigin: true,
+      },
+      '/socket.io': {
+        target: 'http://localhost:48297',
+        ws: true,
+      },
+    },
   },
 })
